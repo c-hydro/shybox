@@ -10,21 +10,19 @@ __author__ =
 __library__ = 'shybox'
 
 General command line:
-python app_converter_workflow_hmc_fp_icon_vda.py -settings_file app_converter_workflow_hmc_fp_icon_vda.json -time "2026-11-04 00:00"
+python app_converter_workflow_hmc_fp_icon.py -settings_file app_converter_workflow_hmc_fp_icon.json -time "2026-11-04 00:00"
 
-Examples of environment variables declarations:
-export DOMAIN_NAME='vda';
-export TIME_PERIOD=72;
-export TIME_START='2026-11-04 00:00';
-export TIME_END='2026-11-04 00:00';
-export PATH_GEO='/home/fabio/Desktop/shybox/dset/case_study_vda/converter_nwp/geo/';
-export PATH_SRC='/home/fabio/Desktop/shybox/dset/case_study_vda/converter_nwp/data/';
-export PATH_DST='/home/fabio/Desktop/shybox/exec/case_study_vda/converter_nwp/data/icon_nc/';
-export PATH_LOG='/home/fabio/Desktop/shybox/exec/case_study_vda/converter_nwp/log/';
-export PATH_TMP='/home/fabio/Desktop/shybox/exec/case_study_vda/converter_nwp/tmp/';
+Example environment:
+export DOMAIN_NAME="<case>"
+export PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo"
+export PATH_SRC="$PWD/cases/${DOMAIN_NAME}/input"
+export PATH_DST="$PWD/run/${DOMAIN_NAME}/icon"
+export PATH_LOG="$PWD/run/${DOMAIN_NAME}/log"
+export PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp"
+export TIME_PERIOD=24
+export TIME_START="2026-11-04 00:00" TIME_END="2026-11-05 00:00"
 
-Input: cima_icon-it_YYYYMMDD_HH.grib2 (one GRIB2 with all fields).
-Terrain: geo/land/vda.dem.txt. TIME_PERIOD counts hourly output intervals
+Terrain: geo/land/{case}.dem.txt. TIME_PERIOD counts hourly output intervals
 AFTER initialization: 72 produces +1h through +72h, with no extrapolation.
 Rain is cumulative kg/m2: difference and uniformly subdivide the native
 three-hour totals into hourly mm. Temperature/dew point and wind components
@@ -131,7 +129,7 @@ def main(view_table: bool = False):
 
     # define logging instance
     logging_handle = LoggingManager(
-        name="shybox_algorithm_converter_fp_icon_vda",
+        name="shybox_algorithm_converter_fp_icon",
         level=logging.INFO, use_arrows=True, arrow_dynamic=True, arrow_tag="algorithm",
         set_as_current=True)
     # ------------------------------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@
           "execution_name": "converter_points2grid", "execution_mode": "history"
         },
         "environment": {
-          "domain_name": "DOMAIN_NAME",
+          "domain_name": "DOMAIN_NAME", "case": "DOMAIN_NAME",
           "path_geo": "PATH_GEO",
           "path_dynamic_source": "PATH_SRC", "path_dynamic_destination": "PATH_DST",
           "file_time_source": "TIME_RUN", "file_time_destination": "TIME_RUN",
@@ -28,7 +28,7 @@
         }
       },
       "format": {
-        "domain_name": "string",
+        "domain_name": "string", "case": "string",
         "path_geo": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "string", "path_time_destination": "string",
@@ -43,7 +43,7 @@
         "execution_name": "string", "execution_mode": "string"
       },
       "template": {
-        "domain_name": "string",
+        "domain_name": "string", "case": "string",
         "path_geo": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "%Y/%m/%d", "path_time_destination": "%Y/%m/%d",
@@ -71,7 +71,7 @@
     "static_data": {
       "terrain": {
         "path": "{path_geo}/land/",
-        "file_name": "vda.dem.txt"
+        "file_name": "{case}.dem.txt"
       },
       "registry_weather_stations": {
         "path": "{path_geo}/registry/",
@@ -148,11 +148,11 @@
     }
   },
   "log": {
-    "path": "{path_log}/{domain_name}", "file_name": "converter_point2grid_air_temperature.txt",
+    "path": "{path_log}/{case}", "file_name": "converter_point2grid_air_temperature.txt",
     "handlers": ["file","stream"]
   },
   "tmp": {
-    "path": "{path_tmp}/{domain_name}",
+    "path": "{path_tmp}/{case}",
     "file_name": null
   }
 }

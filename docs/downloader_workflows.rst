@@ -1,7 +1,7 @@
 Hourly observation downloader
 =============================
 
-The VDA weather-station and CVA dam workflows in ``workflow/downloader/``
+The weather-station and dam workflows in ``workflow/downloader/``
 read observations from PostgreSQL and write one CSV for each active variable
 and hour. Both workflows include local SSH tunnel and direct server profiles.
 
@@ -18,14 +18,14 @@ Linux ``flock``.
 
    * - Settings file in ``workflow/downloader/``
      - Connection
-   * - ``app_downloader_workflow_obs_ws_vda_server.json``
+   * - ``app_downloader_workflow_obs_ws_server.json``
      - Direct PostgreSQL at ``192.168.7.11:6432`` from a host with access.
-   * - ``app_downloader_workflow_obs_ws_vda_local.json``
+   * - ``app_downloader_workflow_obs_ws_local.json``
      - Local SSH forwarding at ``127.0.0.1:16432``.
-   * - ``app_downloader_workflow_obs_dam_cva_server.json``
-     - Direct PostgreSQL for CVA.
-   * - ``app_downloader_workflow_obs_dam_cva_local.json``
-     - Local SSH forwarding for CVA.
+   * - ``app_downloader_workflow_obs_dam_server.json``
+     - Direct PostgreSQL for dam observations.
+   * - ``app_downloader_workflow_obs_dam_local.json``
+     - Local SSH forwarding for dam observations.
 
 For the local profile, open an SSH session through your organization's
 bastion and keep it running while downloading:
@@ -51,8 +51,10 @@ defines where to write it. Set ``active`` to ``false`` to skip a variable
 and its destination. The workflows validate the active source and output pairs
 and require at least one active variable.
 
-VDA weather stations
-~~~~~~~~~~~~~~~~~~~~
+.. _vda-weather-stations:
+
+Weather stations
+~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -87,14 +89,15 @@ VDA weather stations
      - Instantaneous
      - No
 
-The examples use ``cf-vda``, ``arpa-vda`` and ``piemonte``. The provider also
+The shipped station provider uses network identifiers such as ``cf-vda``,
+``arpa-vda`` and ``piemonte``. It also
 recognizes ``france`` and ``switzerland``. Use ``quality_level`` 1 for
 validity codes of at least −1, or 2 to also require a code below 4.
 Instantaneous readings also accept codes −64 and −65. In ``geolimits``, the
 four values are minimum latitude, maximum latitude, minimum longitude and
 maximum longitude. Use ``null`` for an open bound.
 
-The first six VDA CSV columns are ``station``, ``longitude``, ``latitude``,
+The first six weather-station CSV columns are ``station``, ``longitude``, ``latitude``,
 ``code``, ``value`` and ``time``. They are followed by ``station_id``,
 ``station_name``, ``altitude``, ``is_ott``, ``is_heated``, ``network``,
 ``alert_area``, ``unit``, ``post_validity_code`` and ``variable``.
@@ -109,10 +112,12 @@ measurements. The examples use semicolon delimiters, UTF-8 and ``-9999`` as
 the missing-value marker. Set ``destination.<variable>.options`` to change
 CSV formatting.
 
-CVA dams
-~~~~~~~~
+.. _cva-dams:
 
-Both CVA profiles enable ``reservoir_water_level`` (database parameter 100,
+Dams
+~~~~
+
+Both dam profiles enable ``reservoir_water_level`` (database parameter 100,
 ``LIVELLI-DIGHE``) and ``turbine_discharge`` (parameter 101, ``TURBINATE``).
 The provider queries the ``tables_cva`` schema, including inactive stations for
 historical downloads. It averages readings on ten-minute marks with validity
@@ -146,16 +151,22 @@ because the ends of the interval are included. The optional argument after
 ``realtime`` sets a different lookback. In history mode, the end is the run
 time and the launcher calculates the period from the supplied bounds.
 
-Set ``DOMAIN_NAME``, ``PATH_LOG`` and ``PATH_DATA`` to route outputs.
+Set ``DOMAIN_NAME`` to the case identifier and use ``PATH_LOG`` and
+``PATH_DATA`` for its output locations. Choose the database connection,
+provider and variables in the case settings. For independent cases running
+for the same hour, set separate ``SHYBOX_LOCK_DIR`` and ``SHYBOX_REPORT_DIR``
+locations for each case.
 To call the Python application directly, activate the base environment first
 and set the same variables along with ``TIME_PERIOD``:
 
 .. code-block:: bash
 
-   export DOMAIN_NAME=vda PATH_LOG="$PWD/run/log" PATH_DATA="$PWD/run/data"
+   case_name="<case>"
+   export DOMAIN_NAME="$case_name"
+   export PATH_LOG="$PWD/run/$case_name/log" PATH_DATA="$PWD/run/$case_name/data"
    export TIME_PERIOD=4
    python -m workflow.downloader.app_downloader_workflow_obs_dam_main \
-     -settings_file "$PWD/workflow/downloader/app_downloader_workflow_obs_dam_cva_local.json" \
+     -settings_file "$PWD/workflow/downloader/app_downloader_workflow_obs_dam_local.json" \
      -time "2026-11-25 12:00"
 
 Run reports and locks
@@ -164,7 +175,7 @@ Run reports and locks
 The launchers use ``lock_<run_name>_<run_variable>_<YYYYMMDD_HH>.lock`` and
 write ``report_<run_name>_<run_variable>_<YYYYMMDD_HH>.env`` after the run
 finishes. The mode is ``realtime`` or ``history``. The default run label is
-``rain`` for VDA and ``dam`` for CVA. ``SHYBOX_RUN_VARIABLE`` changes the
+``rain`` for weather stations and ``dam`` for dams. ``SHYBOX_RUN_VARIABLE`` changes the
 label. The JSON settings control which observations are downloaded.
 
 An invocation with the same lock key exits with code 75 while the first
@@ -184,7 +195,8 @@ Provider interface
 ------------------
 
 ``configuration.application.source.provider`` selects the access point.
-The examples use the package ``shybox.db_toolkit.access_point_db`` and the files
+Configure the database provider independently for each case. The shipped
+profiles use the package ``shybox.db_toolkit.access_point_db`` and the files
 ``access_point_vda.py`` and ``access_point_cva.py``. The loader also accepts a
 dotted module name or the ``vda`` alias. A provider supplies
 ``get_data(source, selection, start, end)``

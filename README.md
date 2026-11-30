@@ -15,13 +15,13 @@ SHYBOX brings the stages of a modeling application into a consistent workflow: p
 
 ## Release 1.7.5
 
-Version **1.7.5** expands the hourly VDA weather-station CSV to include the
+Version **1.7.5** expands the hourly weather-station CSV to include the
 station ID, altitude, network, alert area, unit, and other observation metadata.
 The original six columns stay first. The quality code preserves finite SQL
 values and defaults to zero when no finite code is available. See the
 [downloader guide](docs/downloader_workflows.rst) and [changelog](CHANGELOG).
 
-The point-to-map update on `main` reads VDA station rows and optional quality
+The point-to-map update on `main` reads station rows and optional quality
 codes from one hourly CSV and produces georeferenced temperature maps.
 
 Runner examples are in [`workflow/runner/execution/`](workflow/runner/execution/)
@@ -39,10 +39,13 @@ then open the labs with `./run_shybox_jupyter.sh` ([details](labs/README.rst)).
 | --- | --- | --- |
 | Analyzer | [`workflow/analyzer/`](workflow/analyzer/) | Compare deterministic or ensemble HMC output with observations and export section time series. |
 | Datasets | [`workflow/dataset/`](workflow/dataset/) | Convert and merge inputs, disaggregate rainfall, and interpolate observations to grids. |
-| Downloader | [`workflow/downloader/`](workflow/downloader/) | Export hourly VDA weather-station and CVA dam observations from PostgreSQL. |
+| Downloader | [`workflow/downloader/`](workflow/downloader/) | Export hourly weather-station and dam observations from PostgreSQL. |
 | Geo | [`workflow/geo/`](workflow/geo/) | Prepare catchment geography from a reference raster and outlet locations. |
 | Monitoring | [`workflow/monitoring/`](workflow/monitoring/) | Record run status and sample process and host resource use. |
 | Runner | [`workflow/runner/`](workflow/runner/) | Prepare model forcing and configure and launch HMC or S3M. |
+
+Set `DOMAIN_NAME` to select a case, such as `vda`, `cda` or `marche`. The
+observation converter settings use it to fill `{case}` in input names.
 
 See the [workflow guide](https://shybox.readthedocs.io/en/latest/applications.html)
 for settings, entry points, and links to the individual guides.

@@ -17,17 +17,19 @@ Analyzer
 Datasets
 --------
 
-- Read hourly VDA station rows and optional quality codes from a single CSV
+- Read hourly station rows and optional quality codes from a single CSV
   in the 30 November point-to-map update on main. Select fields by name and
   optionally rename them. Add an opt-in interpolated grid preview.
+- Resolve ``{case}`` from ``DOMAIN_NAME`` in the point-to-grid and Flood-PROOFS ICON examples.
 
 Downloader
 ----------
 
-- Include all VDA observation fields in each hourly station CSV and preserve
+- Include all weather-station observation fields in each hourly station CSV and preserve
   the original six columns at the start. Preserve finite SQL quality codes
   and default missing or non-finite codes to zero. Missing measurements
   retain their configured marker.
+- Use case-neutral downloader profile names and configure the provider in JSON.
 
 Geo
 ---

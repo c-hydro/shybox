@@ -11,6 +11,21 @@ Start with the end-to-end :doc:`runner_workflows` guide if preparing model
 forcing and launching HMC or S3M. Use the task guides below for individual
 applications.
 
+Choose a case
+-------------
+
+A case identifies the domain and its input layout. Set ``DOMAIN_NAME`` to
+the case identifier, for example ``vda``, ``cda`` or ``marche``. The
+converter examples resolve the JSON tag ``{case}`` from
+``DOMAIN_NAME``. Supply the case's ``{case}.dem.txt`` at the terrain path
+defined in its settings, then choose the case's source and output roots.
+
+Use the same entry point with different case settings. Where a workflow
+needs a distinct JSON per deployment, use a name such as
+``settings_{case}.json`` and pass the selected file with
+``-settings_file``. The case settings supply the domain inputs and any
+provider, dataset or model options.
+
 Running a workflow application
 ------------------------------
 
@@ -35,10 +50,10 @@ available.
 Downloader
 ----------
 
-The VDA weather-station and CVA dam downloaders in ``workflow/downloader/``
+The weather-station and dam downloaders in ``workflow/downloader/``
 query PostgreSQL and write one CSV per active variable and hour. Each workflow
 includes settings for local SSH forwarding and direct server connections.
-VDA exports include station metadata and a quality-code column. See
+Weather-station exports include station metadata and a quality-code column. See
 :doc:`downloader_workflows` for the CSV schema, configuration and commands.
 
 .. toctree::
@@ -71,9 +86,9 @@ grid, time-series and variable layouts expected by downstream workflows.
    * - ``app_converter_workflow_hmc_destine_ifs.py``
      - Convert DESTINE IFS forecast fields to HMC grid forcing.
      - ``app_converter_workflow_hmc_destine_ifs.json``
-   * - ``app_converter_workflow_hmc_fp_icon_vda.py``
-     - Convert Flood-PROOFS ICON inputs for the VdA HMC workflow.
-     - ``app_converter_workflow_hmc_fp_icon_vda.json``
+   * - ``app_converter_workflow_hmc_fp_icon.py``
+     - Convert Flood-PROOFS ICON inputs to HMC grid forcing for the selected case.
+     - ``app_converter_workflow_hmc_fp_icon.json``
    * - ``app_converter_workflow_hmc_grid2ts_main.py``
      - Extract grid fields at configured sections or points into time series.
      - ``app_converter_workflow_hmc_grid2ts_marche.json``
@@ -91,13 +106,13 @@ grid, time-series and variable layouts expected by downstream workflows.
      - ``app_converter_workflow_s3m_itwater_forcing.json``
    * - ``app_converter_workflow_obs_point2grid_rain_main.py``
      - Interpolate point rainfall observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_rain_vda.json``
+     - ``app_converter_workflow_obs_point2grid_rain.json``
    * - ``app_converter_workflow_obs_point2grid_airt_main.py``
      - Interpolate point air-temperature observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_airt_vda.json``
+     - ``app_converter_workflow_obs_point2grid_airt.json``
    * - ``app_converter_workflow_obs_point2grid_hs_main.py``
      - Interpolate point snow-height observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_hs_vda.json``
+     - ``app_converter_workflow_obs_point2grid_hs.json``
    * - ``app_converter_workflow_obs_point2ts_main.py``
      - Convert point observations to section/time-series products.
      - ``app_converter_workflow_obs_point2ts_marche.json``; ``..._po.json``
@@ -108,12 +123,14 @@ also define station metadata, interpolation limits and the target reference
 grid. Do not reuse one domain's paths for another domain without checking its
 registry and geometry.
 
-VDA air temperature from stations to maps
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. _vda-air-temperature-from-stations-to-maps:
+
+Air temperature from stations to maps
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The air-temperature converter reads semicolon-delimited station rows. Each
 row uses ``time`` for the observation hour, ``value`` for the temperature,
-and ``longitude`` and ``latitude`` for the station location. The VDA example
+and ``longitude`` and ``latitude`` for the station location. The example
 reads values and optional ``code`` from
 ``weather_stations_air_temperature_YYYYMMDDHH00.csv`` under a day folder
 ``YYYY/MM/DD``. Match the source file and directory templates to your

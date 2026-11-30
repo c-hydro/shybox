@@ -1,17 +1,17 @@
 Current release
 ======================================================================
 
-SHYBOX 1.7.5 — VDA station CSV metadata and quality codes
+SHYBOX 1.7.5 — Weather-station CSV metadata and quality codes
 ----------------------------------------------------------------------
 
-Prepared on 27 November 2026. The VDA weather-station downloader writes the
+Prepared on 27 November 2026. The weather-station downloader writes the
 full observation metadata after the original six CSV columns. Finite
 PostgreSQL quality codes are preserved. Missing or non-finite codes default
 to zero, as in the MATLAB Drops workflow. Missing measurements keep the
 configured marker. See :doc:`downloader_workflows` for the CSV schema and
 quality-code handling.
 
-The 30 November update on ``main`` adds direct VDA station CSV support to the
+The 30 November update on ``main`` adds direct station CSV support to the
 air-temperature point-to-map converter, an optional grid preview, and GeoTIFF
 georeferencing from the input array. The :doc:`applications` guide covers the
 analyzer, datasets, downloader, geo, monitoring and runner workflows.
@@ -19,8 +19,8 @@ analyzer, datasets, downloader, geo, monitoring and runner workflows.
 SHYBOX 1.7.4 — Hourly database observations
 ----------------------------------------------------------------------
 
-Prepared on 26 November 2026. The VDA and CVA workflows read hourly data
-from PostgreSQL and write one CSV per active variable and hour. The CVA
+Prepared on 26 November 2026. The station and dam workflows read hourly data
+from PostgreSQL and write one CSV per active variable and hour. The dam
 provider covers reservoir water level and turbine discharge. Both workflows
 ship with local SSH tunnel and direct server profiles. The realtime and
 history launchers use per-hour locks and write environment reports. See

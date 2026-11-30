@@ -10,27 +10,17 @@ __author__ =
 __library__ = 'shybox'
 
 General command line:
-python app_workflow_main.py -settings_file configuration.json -time "YYYY-MM-DD HH:MM"
+python app_converter_workflow_obs_point2grid_rain_main.py -settings_file app_converter_workflow_obs_point2grid_rain.json -time "YYYY-MM-DD HH:MM"
 
-Examples of environment variables declarations:
-# time info
-TIME_RUN="2026-10-08 12:00";
-TIME_PERIOD=1;
-TIME_FREQUENCY='h'
-TIME_START='2026-10-08 12:00';
-TIME_END='2026-10-08 12:00';
-# domain info
-DOMAIN_NAME='example';
-
-# path(s) data
-PATH_GEO='/home/fabio/Desktop/shybox/dset/case_study_extlib/geo/';
-PATH_SRC='/home/fabio/Desktop/shybox/dset/case_study_extlib/data/';
-PATH_DST='/home/fabio/Desktop/shybox/exec/case_study_extlib/data/';
-PATH_TMP=$HOME/Desktop/shybox/exec/case_study_extlib/tmp/;
-PATH_LOG=$HOME/Desktop/shybox/exec/case_study_extlib/log/;
-# path(s) libraries
-PROJ_DATA=/home/fabio/Documents/Work_Area/Code_Development/Workspace/shybox/conda/envs/shybox_geo_libraries/share/proj;
-PROJ_LIB=
+Example environment:
+export DOMAIN_NAME="<case>"
+export PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo"
+export PATH_SRC="$PWD/cases/${DOMAIN_NAME}/input"
+export PATH_DST="$PWD/run/${DOMAIN_NAME}/maps"
+export PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp"
+export PATH_LOG="$PWD/run/${DOMAIN_NAME}/log"
+export TIME_RUN="2026-11-29 13:00" TIME_PERIOD=1
+export TIME_START="2026-11-29 13:00" TIME_END="2026-11-29 13:00"
 
 Version(s):
 20261015 (1.0.0) --> Beta release for shybox package
