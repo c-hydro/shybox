@@ -21,6 +21,9 @@ The original six columns stay first. The quality code preserves finite SQL
 values and defaults to zero when no finite code is available. See the
 [downloader guide](docs/downloader_workflows.rst) and [changelog](CHANGELOG).
 
+The point-to-map update on `main` reads VDA station rows and optional quality
+codes from one hourly CSV and produces georeferenced temperature maps.
+
 Runner examples are in [`workflow/runner/execution/`](workflow/runner/execution/)
 and dataset preparation examples in [`workflow/runner/datasets/`](workflow/runner/datasets/).
 Follow the [Runner workflows guide](docs/runner_workflows.rst) for environment
@@ -30,15 +33,19 @@ see the [import notes](labs/hmc/IMPORT.rst) before using it. Create a separate
 JupyterLab environment with `./setup_shybox_jupyter.sh --python python3.11`,
 then open the labs with `./run_shybox_jupyter.sh` ([details](labs/README.rst)).
 
-## What SHYBOX supports
+## Workflows
 
-- **Environmental data preparation:** conversion, spatial interpolation, temporal processing, merging and rainfall disaggregation.
-- **Dataset planning:** observed and forecast coverage, source cycles, file availability and ensemble organization.
-- **Model applications:** configuration and execution workflows for HMC/Continuum and S3M, including ensemble applications.
-- **Results and diagnostics:** deterministic and ensemble HMC time-series analysis with NetCDF and JSON exports, maps, figures, interactive viewing, and process/host CPU and RAM monitoring.
-- **Reusable workflows:** Python components and JSON configuration that connect these tasks across domains and datasets.
+| Workflow | Entry points | Purpose |
+| --- | --- | --- |
+| Analyzer | [`workflow/analyzer/`](workflow/analyzer/) | Compare deterministic or ensemble HMC output with observations and export section time series. |
+| Datasets | [`workflow/dataset/`](workflow/dataset/) | Convert and merge inputs, disaggregate rainfall, and interpolate observations to grids. |
+| Downloader | [`workflow/downloader/`](workflow/downloader/) | Export hourly VDA weather-station and CVA dam observations from PostgreSQL. |
+| Geo | [`workflow/geo/`](workflow/geo/) | Prepare catchment geography from a reference raster and outlet locations. |
+| Monitoring | [`workflow/monitoring/`](workflow/monitoring/) | Record run status and sample process and host resource use. |
+| Runner | [`workflow/runner/`](workflow/runner/) | Prepare model forcing and configure and launch HMC or S3M. |
 
-Available workflows and interfaces depend on the selected repository revision and the model version used by an application.
+See the [workflow guide](https://shybox.readthedocs.io/en/latest/applications.html)
+for settings, entry points, and links to the individual guides.
 
 ## Models
 

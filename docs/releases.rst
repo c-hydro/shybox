@@ -11,6 +11,11 @@ to zero, as in the MATLAB Drops workflow. Missing measurements keep the
 configured marker. See :doc:`downloader_workflows` for the CSV schema and
 quality-code handling.
 
+The 30 November update on ``main`` adds direct VDA station CSV support to the
+air-temperature point-to-map converter, an optional grid preview, and GeoTIFF
+georeferencing from the input array. The :doc:`applications` guide covers the
+analyzer, datasets, downloader, geo, monitoring and runner workflows.
+
 SHYBOX 1.7.4 — Hourly database observations
 ----------------------------------------------------------------------
 

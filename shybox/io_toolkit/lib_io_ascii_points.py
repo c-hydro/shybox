@@ -200,7 +200,7 @@ def read_points_registry(
 def read_points_2d(
         file_path: str, header: bool = True, delimiter: str =',',
         time_name: str ='time', time_format: str = '%Y-%m-%d %H:%M',
-        no_data: float = -9999.0, columns: dict = None):
+        no_data: float = -9999.0, columns: dict | list | None = None):
 
     # check file availability
     if not os.path.exists(file_path):
@@ -212,22 +212,59 @@ def read_points_2d(
 
     # read file
     df = pd.read_csv(file_path, sep=delimiter,header=header_row, na_values=[-9998, -9999, -9998.0, -9999.0, "NaN"])
-    # check dataframe
-    if df.empty:
+    time_key = time_name.strip().lower()
+
+    # arrange columns (related to names and selection)
+    select_columns = False
+    if columns is not None:
+        if not isinstance(columns, (dict, list)):
+            logger_stream.error('Column selection must be a dictionary or a list.')
+            raise TypeError("Argument 'columns' must be a dictionary or a list.")
+        log_columns = getattr(logger_stream, 'info_status', logger_stream.info)
+
+        # check object
+        if isinstance(columns, dict) and columns and all(isinstance(index, int) for index in columns.values()):
+            # rename map
+            rename_map = {
+                df.columns[index]: name for name, index in columns.items() if 0 <= index < len(df.columns)
+            }
+        else:
+
+            # explore missing fields
+            select_columns = True
+            missing = [name for name in columns if name not in df.columns]
+            if missing:
+                logger_stream.warning(f"Requested columns missing from {file_path}: {missing}")
+
+            # select fields
+            selection = [name for name in columns if name in df.columns]
+            rename_map = {name: columns[name] for name in selection} if isinstance(columns, dict) else {}
+            output_names = (rename_map.get(name, name) for name in selection)
+
+            # parse time
+            time_selected = any(str(name).strip().lower() == time_key for name in output_names)
+            if not time_selected:
+                # Keep the timestamp available when the caller selects only point fields.
+                time_source = next((name for name in df.columns if str(name).strip().lower() == time_key), None)
+                if time_source is not None and time_source not in selection:
+                    selection.append(time_source)
+
+            # remove fields
+            removed = [name for name in df.columns if name not in selection]
+            if removed:
+                log_columns(f"Removed columns from {file_path}: {removed}")
+            df = df.loc[:, selection]
+
+        # rename fields
+        renamed = {name: output for name, output in rename_map.items() if output != name}
+        if renamed:
+            log_columns(f"Renamed columns in {file_path}: {renamed}")
+            df = df.rename(columns=renamed)
+
+    # exit if dataframe is empty
+    if df.empty and not select_columns:
         logger_stream.warning(f"Points 2D file is empty: {file_path}")
         return df
-
-    # rename columns according to the provided mapping
-    if columns is not None:
-        if not isinstance(columns, dict):
-            raise TypeError("Argument 'columns' must be a dictionary.")
-        # map column positions to names
-        columns_map = {
-            df.columns[idx]: name
-            for name, idx in columns.items() if isinstance(idx, int) and 0 <= idx < len(df.columns)
-        }
-        # rename dataframe columns
-        df = df.rename(columns=columns_map)
 
     # normalize column names
     df.columns = [str(col).strip() for col in df.columns]
@@ -235,7 +272,6 @@ def read_points_2d(
     column_map = {str(col).strip().lower(): col for col in df.columns}
 
     # get time column
-    time_key = time_name.strip().lower()
     if time_key not in column_map:
 
         # try to get time from file_path
@@ -274,10 +310,10 @@ def read_points_2d(
         # warn for the invalid values
         logger_stream.warning(f"Invalid time values: {invalid_values.tolist()}")
 
-    # convert all point columns to numeric
-    point_columns = [col for col in df.columns if col != time_column]
-    # apply numeric types
-    df[point_columns] = df[point_columns].apply(pd.to_numeric, errors='coerce')
+
+    if not select_columns:
+        point_columns = [col for col in df.columns if col != time_column]
+        df[point_columns] = df[point_columns].apply(pd.to_numeric, errors='coerce')
 
     # set time as index
     df = df.set_index(time_column)

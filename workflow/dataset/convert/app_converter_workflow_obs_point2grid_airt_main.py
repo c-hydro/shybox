@@ -189,7 +189,7 @@ def main(view_table: bool = False):
             "vars_geo": {"x": "longitude", "y": "latitude"}
         },
         time_signature=None, time_direction=None,
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='geo - grid reference'
     )
 
     # weather stations registry
@@ -209,7 +209,7 @@ def main(view_table: bool = False):
             "vars_point": {"registry_ws": "registry_ws"}
         },
         time_signature=None, time_direction=None,
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='geo - registry reference'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
@@ -223,7 +223,15 @@ def main(view_table: bool = False):
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_C', file_workflow='AIR_T_WORKFLOW', file_io='input',
-        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
+        file_args={
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'code': 'code',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit', }
+        },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
             "vars_data": {"AIR_T_CODE": "air_temperature_code"}
@@ -231,7 +239,7 @@ def main(view_table: bool = False):
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='forward',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='source datasets - point codes'
     )
 
     # source point data handler
@@ -242,7 +250,15 @@ def main(view_table: bool = False):
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_V', file_workflow='AIR_T_WORKFLOW', file_io='input',
-        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
+        file_args={
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'value': 'data',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit',}
+        },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
             "vars_data": {"AIR_T_VALUE": "air_temperature_value"}
@@ -250,7 +266,7 @@ def main(view_table: bool = False):
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='forward',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='source datasets - point values'
     )
 
     # destination grid data handler
@@ -261,7 +277,7 @@ def main(view_table: bool = False):
         file_type='grid_2d', file_format='tiff', file_mode='local',
         file_variable='AIR_T_GRID', file_workflow='AIR_T_WORKFLOW', file_io='output',
         variable_template={
-            "dims_data": {"longitude": "longitude", "latitude": "longitude", "time": "time"},
+            "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
             "coord_data": {"longitude": "longitude", "latitude": "latitude"},
             "vars_data": {
                 "air_temperature": "air_t"
@@ -269,7 +285,7 @@ def main(view_table: bool = False):
         },
         time_signature='end', time_reference=alg_reference_time,
         time_period=1, time_format='%Y%m%d%H%M', time_direction='current',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='destination datasets - map'
     )
     # ------------------------------------------------------------------------------------------------------------------
 

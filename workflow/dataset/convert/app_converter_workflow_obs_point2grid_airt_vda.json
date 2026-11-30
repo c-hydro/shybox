@@ -46,7 +46,7 @@
         "domain_name": "string",
         "path_geo": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
-        "path_time_source": "%Y%m%d", "path_time_destination": "%Y%m%d_%H",
+        "path_time_source": "%Y/%m/%d", "path_time_destination": "%Y/%m/%d",
         "file_time_source": "%Y%m%d%H00", "file_time_destination": "%Y%m%d%H00",
         "time_direction": "string", "time_run": "%Y%m%d%H00",
         "time_start": "%Y%m%d%H00", "time_end": "%Y%m%d%H00",
@@ -93,23 +93,23 @@
     "dynamic_data_src": {
       "data": {
         "path": "{path_dynamic_source}/{path_time_source}/",
-        "file_name": "AirTemperature_{file_time_source}.csv",
+        "file_name": "weather_stations_air_temperature_{file_time_source}.csv",
         "format": "csv"
       },
       "code": {
         "path": "{path_dynamic_source}/{path_time_source}/",
-        "file_name": "CalCode_AirTemperature_{file_time_source}.csv",
+        "file_name": "weather_stations_air_temperature_{file_time_source}.csv",
         "format": "csv"
       }
     },
     "dynamic_data_dst": {
       "path": "{path_dynamic_destination}/{path_time_destination}/",
-      "file_name": "AirTemperature_{file_time_destination}.tiff",
+      "file_name": "map_air_temperature_{file_time_destination}.tiff",
       "format": "tiff",
       "type": null,
       "mode": "grid",
       "variable": ["air_temperature"],
-      "dims_data": {"longitude": "longitude", "latitude": "longitude", "time": "time"},
+      "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
       "coord_data": {"longitude": "longitude", "latitude": "latitude"},
       "vars_data": {"air_temperature": "air_t"}
     }

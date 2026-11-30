@@ -30,8 +30,10 @@ often refer to a particular domain or operational data layout. The dedicated
 guides describe configuration fields and safe preview or dry-run options where
 available.
 
-Download observations
----------------------
+.. _download-observations:
+
+Downloader
+----------
 
 The VDA weather-station and CVA dam downloaders in ``workflow/downloader/``
 query PostgreSQL and write one CSV per active variable and hour. Each workflow
@@ -45,8 +47,10 @@ VDA exports include station metadata and a quality-code column. See
 
    downloader_workflows
 
-Prepare datasets
-----------------
+.. _prepare-datasets:
+
+Datasets
+--------
 
 Conversion applications
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -104,6 +108,30 @@ also define station metadata, interpolation limits and the target reference
 grid. Do not reuse one domain's paths for another domain without checking its
 registry and geometry.
 
+VDA air temperature from stations to maps
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The air-temperature converter reads semicolon-delimited station rows. Each
+row uses ``time`` for the observation hour, ``value`` for the temperature,
+and ``longitude`` and ``latitude`` for the station location. The VDA example
+reads values and optional ``code`` from
+``weather_stations_air_temperature_YYYYMMDDHH00.csv`` under a day folder
+``YYYY/MM/DD``. Match the source file and directory templates to your
+downloader profile.
+
+``read_points_2d`` accepts a list of source columns or a mapping of source
+names to output names. It logs missing, renamed and discarded fields.
+For each hour, the interpolation uses available station coordinates or
+looks them up in the registry for legacy inputs. Codes can be supplied in
+the same file or a separate table keyed by station ID. Set
+``code_mandatory: true`` in the interpolation step to require a finite
+code. Use ``debug_results: true`` to inspect the interpolated grid.
+
+The converter writes one GeoTIFF per hour. The writer uses grid metadata when
+available and can derive the raster transform from regularly spaced input
+coordinates. Coordinate CRS metadata takes precedence over the WGS 84 default
+for an array with geographic longitude and latitude axes.
+
 Merging and rainfall disaggregation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -142,8 +170,10 @@ See :doc:`dataset_execution`, :doc:`dataset_planning` and :doc:`dataset_modes`
 for the supported HMC/S3M dataset runners, deterministic/probabilistic
 separation, time planning and member output checks.
 
-Geography and output analysis
------------------------------
+.. _geography-and-output-analysis:
+
+Geo
+---
 
 ``workflow/geo/app_geo_workflow_hmc_catchment_main.py`` prepares catchment
 geography from a configured reference raster and outlet/section information.
@@ -152,6 +182,9 @@ Its example settings are in
 grid orientation, pour-point coordinates and expected output layers before
 using the result in a model domain. This application does not prepare dynamic
 forcing datasets.
+
+Analyzer
+--------
 
 ``workflow/analyzer/app_analyzer_workflow_hmc_time_series_main_deterministic.py``
 joins deterministic HMC output with observations and section data.
@@ -168,8 +201,10 @@ The JSON settings select source runs, observation registry, variables, output
 format and section naming. See :ref:`hmc-time-series-analysis` for the commands,
 member configuration and output layouts.
 
-Run HMC and S3M
----------------
+.. _run-hmc-and-s3m:
+
+Runner
+------
 
 Dataset preparation entry points:
 
@@ -205,8 +240,10 @@ files under ``apps/runner/`` target the HMC 3.1.6 example. Its
 runner; do not expose it as an operational service. Use the current
 ``workflow/`` entry points above for new runs.
 
-Monitoring applications and interfaces
----------------------------------------
+.. _monitoring-applications-and-interfaces:
+
+Monitoring
+----------
 
 The monitoring examples are grouped under ``workflow/monitoring/``:
 

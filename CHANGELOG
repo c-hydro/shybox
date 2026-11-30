@@ -9,13 +9,42 @@ Legacy release dates follow main/* tags where available.
 Version 1.7.5 [2026-11-27]
 **************************
 
-- DOWNLOADER: Include all VDA observation fields in the hourly weather-station
-  CSV. Preserve the original column order at the start of each row.
-- QUALITY: Preserve finite SQL quality codes. Use zero as the MATLAB Drops
-  placeholder when a code is missing or non-finite. Keep the configured
-  missing-value marker for measurements.
-- DOCUMENTATION: Update the downloader schema, release notes, README and
-  citation metadata.
+Analyzer
+--------
+
+- Document the deterministic and ensemble HMC time-series entry points.
+
+Datasets
+--------
+
+- Read hourly VDA station rows and optional quality codes from a single CSV
+  in the 30 November point-to-map update on main. Select fields by name and
+  optionally rename them. Add an opt-in interpolated grid preview.
+
+Downloader
+----------
+
+- Include all VDA observation fields in each hourly station CSV and preserve
+  the original six columns at the start. Preserve finite SQL quality codes
+  and default missing or non-finite codes to zero. Missing measurements
+  retain their configured marker.
+
+Geo
+---
+
+- Derive the GeoTIFF transform from regularly spaced data coordinates when
+  the transform is unavailable. Read the CRS from input metadata or use
+  WGS 84 for geographic longitude and latitude grids.
+
+Monitoring
+----------
+
+- Document the lifecycle, resource sampling and Ruler workflow examples.
+
+Runner
+------
+
+- List the HMC and S3M forcing preparation and model execution entry points.
 
 Version 1.7.4 [2026-11-26]
 **************************

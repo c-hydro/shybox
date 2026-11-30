@@ -18,7 +18,6 @@ from shybox.io_toolkit.lib_io_utils import create_darray
 from shybox.processing_points_toolkit.lib_proc_join import join_points_to_time_series
 from shybox.processing_points_toolkit.lib_proc_interpolate_generic import interpolate_points2grid_base
 from shybox.processing_points_toolkit.lib_proc_interpolate_hs import interp_hsnow
-from shybox.processing_points_toolkit.lib_proc_interpolate_rain import interpolate_griso
 
 from shybox.generic_toolkit.lib_utils_debug import plot_data
 
@@ -59,6 +58,8 @@ def exec_interpolate_points_rain(
     logger_stream.info_status(f'Values | [{data["value"].min():.4f}, {data["value"].max():.4f}]')
 
     # call method to interpolate points
+    from shybox.processing_points_toolkit.lib_proc_interpolate_rain import interpolate_griso
+
     grid = interpolate_griso(data, grid, **kwargs)
 
     # get grid values
@@ -224,185 +225,174 @@ def exec_interpolate_points_air_temperature(
         time: pd.Timestamp = None,
         registry: Union[pd.DataFrame, None] = None,
         ref: xr.DataArray = None, terrain: xr.DataArray = None,
-        variable_name: str = 'data',
+        variable_name_in: str = 'data', code_name_in: str = 'code',
+        variable_name_out: str = 'data',
         longitude_coord: str = 'longitude', latitude_coord: str = 'latitude',
         longitude_dim: str = 'longitude', latitude_dim: str = 'latitude',
-        time_dim: str = "time",
+        time_dim: str = 'time',
+        data_mandatory: bool = True, code_mandatory: bool = False,
+        station_id_name: str = 'station_id',
+        longitude_name_in: str = 'longitude', latitude_name_in: str = 'latitude',
+        debug_results: bool = False,
         **kwargs):
 
-    # info method start
+    # message method start
     logger_stream.info_up('Interpolate air temperature points to grid ... ')
 
-    # get and normalize time
-    try:
-        time = pd.Timestamp(time)
-    except (TypeError, ValueError) as exc:
-        raise RuntimeError(f"The argument 'time' cannot be converted to pd.Timestamp: {time}" ) from exc
+    # get time
+    time = pd.Timestamp(time)
 
-    # check datasets
-    if data is None:
-        raise RuntimeError("Dataset 'data' must be defined.")
-    if code is None:
-        raise RuntimeError("Dataset 'code' must be defined.")
-    if registry is None:
-        raise RuntimeError("Dataset 'registry' must be defined.")
+    # (1) select data (by time)
+    data_step = _select_by_time(data, time, time_dim)
+
+    # select coordinates and checks
+    coordinates = [longitude_name_in, latitude_name_in]
+    if variable_name_in in data_step.columns:
+        selected = [variable_name_in, *coordinates, station_id_name, code_name_in]
+        points = data_step.loc[:, [name for name in dict.fromkeys(selected) if name in data_step.columns]].copy()
+    else:
+        points = _wide_station_values(data_step, variable_name_in, station_id_name)
+
+    # check select points
+    if points.empty:
+        message = f"Dataset 'data' has no '{variable_name_in}' observations for time '{time}'."
+        if data_mandatory:
+            raise RuntimeError(message)
+        logger_stream.warning(message)
+        logger_stream.info_down('Interpolate air temperature points to grid ... SKIPPED')
+        return None
+
+    # exit if terrain is not defined
     if terrain is None:
+        logger_stream.error('No terrain data available')
         raise RuntimeError("Dataset 'terrain' must be defined.")
 
-    # get attrs
-    common_attrs = {**data.attrs, **code.attrs}
+    # check coords of station to have the lat, lon point
+    missing_coordinates = [name for name in coordinates if name not in points.columns]
+    if missing_coordinates:
+        # check if coords are
+        if registry is None or station_id_name not in points.columns:
+            raise RuntimeError("Station coordinates are required in 'data' or in a registry matched by station ID.")
 
-    # Select only requested time
-    data_step = _select_by_time(data,time=time,time_dim=time_dim,)
-    code_step = _select_by_time(code, time=time,time_dim=time_dim,)
-    # get lons and lats
+        # get from registry the ids, lons and lats
+        registry_id = kwargs.get('registry_code', 'code')
+        registry_columns = {
+            longitude_name_in: kwargs.get('registry_longitude', 'longitude'),
+            latitude_name_in: kwargs.get('registry_latitude', 'latitude'),
+        }
+        registry_ids = pd.to_numeric(registry[registry_id], errors='coerce')
+
+        # clean fields
+        lookup = registry.loc[registry_ids.notna()].set_index(registry_ids.dropna())
+        lookup = lookup.loc[~lookup.index.duplicated(keep='first')]
+        station_ids = pd.to_numeric(points[station_id_name], errors='coerce')
+
+        # update to store coordinates
+        for name in missing_coordinates:
+            points[name] = station_ids.map(lookup[registry_columns[name]])
+
+    # get no data value
+    no_data = kwargs.get('no_data_value', -9999)
+
+    # (2) select data (by time)
+    codes = pd.to_numeric(points.get(code_name_in, pd.Series(np.nan, index=points.index)), errors='coerce')
+    code_step = _select_by_time(code, time, time_dim)
+    if code_name_in not in code_step.columns:
+        code_step = _wide_station_values(code_step, code_name_in, station_id_name)
+
+    # get codes
+    if station_id_name in points.columns and {station_id_name, code_name_in}.issubset(code_step.columns):
+        station_ids = pd.to_numeric(points[station_id_name], errors='coerce')
+        code_ids = pd.to_numeric(code_step[station_id_name], errors='coerce')
+        code_values = pd.to_numeric(code_step[code_name_in], errors='coerce')
+        lookup = pd.Series(code_values.to_numpy(), index=code_ids)
+        lookup = lookup.loc[lookup.index.notna() & ~lookup.index.duplicated(keep=False)]
+        codes = codes.where(np.isfinite(codes) & codes.ne(no_data), station_ids.map(lookup))
+
+    # organize values, lats and lons
+    values = pd.to_numeric(points[variable_name_in], errors='coerce')
+    lons = pd.to_numeric(points[longitude_name_in], errors='coerce')
+    lats = pd.to_numeric(points[latitude_name_in], errors='coerce')
+    valid = np.isfinite(values) & values.ne(no_data) & np.isfinite(lons) & np.isfinite(lats)
+    # check if code is mandatory or not
+    if code_mandatory:
+        has_code = np.isfinite(codes) & codes.ne(no_data)
+        if not has_code.any():
+            raise RuntimeError(f"Dataset 'code' has no '{code_name_in}' values matched to stations for time '{time}'.")
+        valid &= has_code
+
+    # check valid points
+    if not valid.any():
+        message = f"No valid points are available for time '{time}'."
+        if data_mandatory:
+            raise RuntimeError(message)
+        logger_stream.warning(message)
+        logger_stream.info_down('Interpolate air temperature points to grid ... SKIPPED')
+        return None
+
+    # prepare datasets to interpolate
     arr_lons, arr_lats = terrain[longitude_dim].values, terrain[latitude_dim].values
     grid_lons, grid_lats = np.meshgrid(arr_lons, arr_lats)
-
-    # Select common station columns
-    station_columns = [
-        column_name
-        for column_name in data_step.index
-        if column_name in code_step.index
-    ]
-
-    if not station_columns:
-        raise RuntimeError("No common stations are available between data and code.")
-
-    # Prepare registry lookup
-    registry_code = kwargs.get("registry_code", "code")
-    registry_latitude = kwargs.get("registry_latitude", "latitude")
-    registry_longitude = kwargs.get("registry_longitude", "longitude")
-
-    # normalize registry codes
-    registry_tmp = registry.copy()
-    registry_tmp[registry_code] = (registry_tmp[registry_code].astype(int))
-    registry_lookup = registry_tmp.set_index(registry_code)
-
-    # Prepare point datasets
-    point_values, point_codes, point_lons, point_lats = [], [], [], []
-    for station_column in station_columns:
-
-        station_name, station_code = station_column.split(':')
-        station_code = int(station_code)
-
-        # get value
-        point_value = data_step[station_column]
-        # get registry code from code dataframe
-        point_code = code_step[station_column]
-
-        # skip invalid data
-        if pd.isna(point_value) or pd.isna(point_code):
-            logger_stream.warning(f'Station {station_name} has invalid values. Remove them from interpolate')
-
-        # get registry information
-        registry_step = registry_lookup.loc[station_code]
-
-        # manage duplicated codes if needed
-        if isinstance(registry_step, pd.DataFrame):
-            registry_step = registry_step.iloc[0]
-
-        point_lon = registry_step[registry_longitude]
-        point_lat = registry_step[registry_latitude]
-
-        # check coordinates
-        if pd.isna(point_lon) or pd.isna(point_lat):
-            continue
-
-        # collect point information
-        point_values.append(point_value)
-        point_codes.append(point_code)
-        point_lons.append(point_lon)
-        point_lats.append(point_lat)
-
-    # Convert to numpy
-    point_values = np.asarray(point_values, dtype=float)
-    point_codes = np.asarray(point_codes)
-    point_lons = np.asarray(point_lons, dtype=float)
-    point_lats = np.asarray(point_lats, dtype=float)
-
-    # check points
-    if point_values.size == 0:
-        raise RuntimeError(f"No valid points are available for time '{time}'.")
-
-    # Ready for interpolate_point2grid_base
     logger_stream.info(f' ::: Time: "{time}"')
-    logger_stream.info(f' ::: Points available: {point_values.size}')
+    logger_stream.info(f' ::: Points available: {valid.sum()}')
 
-    ### inserire le parti di vda ###
+    # filter using only valid flag
+    valid_values = values[valid].to_numpy()
+    valid_lons, valid_lats = lons[valid].to_numpy(), lats[valid].to_numpy()
 
-    # method to interpolate points
+    # call interpolate method (standard)
     grid_values = interpolate_points2grid_base(
-        point_values, point_lons, point_lats,
-        grid_lons=grid_lons, grid_lats=grid_lats)
+        valid_values, valid_lons, valid_lats,
+        grid_lons=grid_lons, grid_lats=grid_lats,
+    )
 
-    # convert to data array obj
+    # convert numpy array da xarray object
     grid_da = create_darray(
-        grid_values, grid_lons[0, :], grid_lats[:, 0], name=variable_name,
+        grid_values, arr_lons, arr_lats, name=kwargs.get('variable_name', variable_name_out),
         coord_name_x=longitude_coord, coord_name_y=latitude_coord,
-        dim_name_x=longitude_dim, dim_name_y=latitude_dim)
-    grid_da.attrs = common_attrs
+        dim_name_x=longitude_dim, dim_name_y=latitude_dim,
+    )
 
-    # info method end
+    # add attributes to xarray object
+    grid_da.attrs = {**data.attrs, **(code.attrs if code is not None else {})}
+
+    # check results
+    if debug_results:
+        plot_data(grid_da, title=f'Interpolated air temperature | {time:%Y-%m-%d %H:%M}', plot_block=True)
+
+    # message method end
     logger_stream.info_down('Interpolate air temperature points to grid ... DONE')
-
-    ''' debug grid
-    import matplotlib.pylab as plt
-    plt.figure()
-    plt.imshow(grid_da.values)
-    plt.colorbar()
-    plt.show(block=True)
-    '''
 
     return grid_da
 
-# helper to select dataframe by time
+# helper to extract ragistry values from data and not from registry
+def _wide_station_values(frame: pd.DataFrame, value_name: str, station_id_name: str) -> pd.DataFrame:
+    points = []
+    if len(frame) == 1:
+        for column, value in frame.iloc[0].items():
+            if isinstance(column, str):
+                name, _, station_id = column.rpartition(':')
+                if name and station_id.isdecimal():
+                    points.append((int(station_id), value))
+    return pd.DataFrame(points, columns=[station_id_name, value_name])
+
+# helper to select time
 def _select_by_time(
-        dframe: pd.DataFrame,
-        time: pd.Timestamp,
-        time_dim: str = "time") -> pd.Series:
-
-    # normalize time
-    time = pd.Timestamp(time)
-
-    # case 1: time is defined in the index
-    if isinstance(dframe.index, pd.DatetimeIndex):
-
-        # dataframe index
-        time_index = pd.DatetimeIndex(pd.to_datetime(dframe.index))
-
-        # align timezone information
-        if time.tzinfo is not None and time_index.tz is None:
-            time = time.tz_localize(None)
-
-        # check time
-        if time not in time_index:
-            raise RuntimeError(f"Time '{time}' is not available in dataframe index.")
-
-        # select time
-        dframe_step = dframe.loc[time]
-
-    # case 2: time is defined as a column
-    elif time_dim in dframe.columns:
-
-        time_values = pd.to_datetime(dframe[time_dim])
-        time_mask = time_values == time
-
-        if not time_mask.any():
-            raise RuntimeError(f"Time '{time}' is not available in column '{time_dim}'.")
-
-        dframe_step = dframe.loc[time_mask]
-
-        # only one row is expected
-        if dframe_step.shape[0] > 1:
-            raise RuntimeError(f"Multiple rows found for time '{time}'.")
-
-        dframe_step = dframe_step.iloc[0]
-        # remove time from station data
-        dframe_step = dframe_step.drop(labels=time_dim,errors="ignore")
-
+        frame: Union[pd.DataFrame, None], time: pd.Timestamp, time_dim: str) -> pd.DataFrame:
+    """Keep all station rows for an hour, using a datetime index or column."""
+    if frame is None or frame.empty:
+        return pd.DataFrame()
+    if isinstance(frame.index, pd.DatetimeIndex):
+        time_index = frame.index
+    elif time_dim in frame.columns:
+        time_index = pd.DatetimeIndex(pd.to_datetime(frame[time_dim], errors='coerce'))
     else:
-        raise RuntimeError(f"Time information is not available. Expected a DatetimeIndex or column '{time_dim}'.")
+        return pd.DataFrame()
 
-    return dframe_step
+    # Match local clock labels when only one side supplies a time zone.
+    if time_index.tz is None:
+        time = time.tz_localize(None)
+    elif time.tzinfo is None:
+        time = time.tz_localize(time_index.tz)
+    return frame.loc[time_index == time].drop(columns=time_dim, errors='ignore')
 # ----------------------------------------------------------------------------------------------------------------------
