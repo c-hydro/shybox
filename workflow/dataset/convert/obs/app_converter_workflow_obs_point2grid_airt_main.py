@@ -48,7 +48,8 @@ from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_points_toolkit.points_adapter import exec_interpolate_points_air_temperature, exec_mask_grid, exec_set_null
+from shybox.processing_points_toolkit.lib_proc_interpolate_generic import exec_mask_grid, exec_set_null
+from shybox.processing_points_toolkit.points_to_grid_adapter import exec_interpolate_points_air_temperature
 
 from shybox.orchestrator_toolkit.orchestrator_handler_config import OrchestratorConfig as Orchestrator
 from shybox.dataset_toolkit.dataset_handler_local import DataLocal
@@ -189,7 +190,7 @@ def main(view_table: bool = False):
             "vars_geo": {"x": "longitude", "y": "latitude"}
         },
         time_signature=None, time_direction=None,
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='geo - grid reference'
     )
 
     # weather stations registry
@@ -209,7 +210,7 @@ def main(view_table: bool = False):
             "vars_point": {"registry_ws": "registry_ws"}
         },
         time_signature=None, time_direction=None,
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='geo - registry reference'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
@@ -223,7 +224,15 @@ def main(view_table: bool = False):
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_C', file_workflow='AIR_T_WORKFLOW', file_io='input',
-        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
+        file_args={
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'code': 'code',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit', }
+        },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
             "vars_data": {"AIR_T_CODE": "air_temperature_code"}
@@ -231,7 +240,7 @@ def main(view_table: bool = False):
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='forward',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='source datasets - point codes'
     )
 
     # source point data handler
@@ -242,7 +251,15 @@ def main(view_table: bool = False):
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_V', file_workflow='AIR_T_WORKFLOW', file_io='input',
-        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
+        file_args={
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'value': 'data',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit',}
+        },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
             "vars_data": {"AIR_T_VALUE": "air_temperature_value"}
@@ -250,7 +267,7 @@ def main(view_table: bool = False):
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='forward',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='source datasets - point values'
     )
 
     # destination grid data handler
@@ -269,7 +286,7 @@ def main(view_table: bool = False):
         },
         time_signature='end', time_reference=alg_reference_time,
         time_period=1, time_format='%Y%m%d%H%M', time_direction='current',
-        logger=logging_handle, message=False
+        logger=logging_handle, message=False, tag='destination datasets - map'
     )
     # ------------------------------------------------------------------------------------------------------------------
 

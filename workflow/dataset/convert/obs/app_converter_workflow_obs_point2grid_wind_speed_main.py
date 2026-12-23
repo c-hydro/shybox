@@ -1,39 +1,38 @@
 #!/usr/bin/python3
 """
-SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - RAIN
+SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - WIND SPEED
 
-__date__ = '20261008'
-__version__ = '1.0.0'
+__date__ = '20261008
+__version__ = '1.1.0'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
-     Andrea Libertino (andrea.libertino@cimafoundation.org),'
+     Andrea Libertino (andrea.libertino@cimafoundation.org)'
 __library__ = 'shybox'
 
 General command line:
-python app_workflow_main.py -settings_file configuration.json -time "YYYY-MM-DD HH:MM"
+python app_converter_workflow_obs_point2grid_wind_speed_main.py -settings_file app_converter_workflow_obs_point2grid_wind_speed.json -time "YYYY-MM-DD HH:MM"
 
 Examples of environment variables declarations:
-# time info
-TIME_RUN="2026-10-08 12:00";
-TIME_PERIOD=1;
-TIME_FREQUENCY='h'
-TIME_START='2026-10-08 12:00';
-TIME_END='2026-10-08 12:00';
-# domain info
-DOMAIN_NAME='example';
+TIME_RUN="2026-07-14 01:34";
+TIME_PERIOD=10;
 
-# path(s) data
-PATH_GEO='/home/fabio/Desktop/shybox/dset/case_study_extlib/geo/';
-PATH_SRC='/home/fabio/Desktop/shybox/dset/case_study_extlib/data/';
-PATH_DST='/home/fabio/Desktop/shybox/exec/case_study_extlib/data/';
-PATH_TMP=$HOME/Desktop/shybox/exec/case_study_extlib/tmp/;
-PATH_LOG=$HOME/Desktop/shybox/exec/case_study_extlib/log/;
-# path(s) libraries
+TIME_START='2026-07-13 22:00';
+TIME_END='2026-07-14 01:00';
+
+DOMAIN_NAME='<case>';
+PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo/";
+PATH_SRC="$PWD/cases/${DOMAIN_NAME}/data/weather_stations";
+PATH_DST="$PWD/run/${DOMAIN_NAME}/maps/";
+PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp/";
+PATH_LOG="$PWD/run/${DOMAIN_NAME}/log/";
+
+# Set env variables to use proj 8.0.0 or proj 6.0.0
 PROJ_DATA=/home/fabio/Documents/Work_Area/Code_Development/Workspace/shybox/conda/envs/shybox_geo_libraries/share/proj;
 PROJ_LIB=
 
 Version(s):
-20261015 (1.0.0) --> Beta release for shybox package
+20261008 (1.1.0) --> Update code to the new orchestrator methods and structure
+20260901 (1.0.0) --> Beta release for shybox package
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -49,7 +48,8 @@ from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_points_toolkit.points_adapter import exec_interpolate_points_rain
+from shybox.processing_points_toolkit.lib_proc_interpolate_generic import exec_mask_grid, exec_set_null
+from shybox.processing_points_toolkit.points_to_grid_adapter import exec_interpolate_points_wind_speed
 
 from shybox.orchestrator_toolkit.orchestrator_handler_config import OrchestratorConfig as Orchestrator
 from shybox.dataset_toolkit.dataset_handler_local import DataLocal
@@ -61,7 +61,7 @@ project_name = 'shybox'
 alg_name = 'Workflow for converting data points to grid configuration'
 alg_type = 'Package'
 alg_version = '1.0.0'
-alg_release = '2026-10-08'
+alg_release = '2026-09-01'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -89,7 +89,7 @@ def main(view_table: bool = False):
     alg_cfg_application = alg_cfg_obj.fill_obj_from_lut(
         section=alg_cfg_application,
         resolve_time_placeholders=False, time_keys=('time_start', 'time_end', 'time_period'),
-        template_keys=('path_time_source', 'file_time_source_ground', 'file_time_source_srt',
+        template_keys=('path_time_source', 'file_time_source',
                        'path_time_destination', 'file_time_destination', )
     )
     # view application section
@@ -133,7 +133,7 @@ def main(view_table: bool = False):
 
     # define logging instance
     logging_handle = LoggingManager(
-        name="shybox_algorithm_converter_hmc_points2grid_rain",
+        name="shybox_algorithm_converter_hmc_points2grid_wind_speed",
         level=logging.INFO, use_arrows=True, arrow_dynamic=True, arrow_tag="algorithm",
         set_as_current=True)
     # ------------------------------------------------------------------------------------------------------------------
@@ -178,81 +178,115 @@ def main(view_table: bool = False):
 
     # ------------------------------------------------------------------------------------------------------------------
     ## STATIC DATASETS MANAGEMENT
-    # geographical raster terrain
-    geo_raster_terrain = DataLocal(
-        path=alg_cfg_application['static_data']['raster_terrain']['path'],
-        file_name=alg_cfg_application['static_data']['raster_terrain']['file_name'],
+    # geographical grid
+    geo_grid = DataLocal(
+        path=alg_cfg_application['static_data']['terrain']['path'],
         data_role='auxiliary',
+        file_name=alg_cfg_application['static_data']['terrain']['file_name'],
         file_type='grid_2d', file_format='ascii', file_mode='local',
         file_variable='terrain', file_io='input', file_workflow='GEO',
         variable_template={
             "dims_geo": {"x": "longitude", "y": "latitude"},
             "vars_geo": {"x": "longitude", "y": "latitude"}
         },
-        time_signature=None, time_direction=None, logger=logging_handle,
-        message=False, tag='geographical info terrain'
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo - grid reference'
+    )
+
+    # weather stations registry
+    registry_ws = DataLocal(
+        path=alg_cfg_application['static_data']['registry_weather_stations']['path'],
+        file_name=alg_cfg_application['static_data']['registry_weather_stations']['file_name'],
+        data_layout='points', data_mandatory=False, data_role='auxiliary',
+        file_type='points_registry', file_format='ascii', file_mode='local', file_workflow='GEO',
+        file_args={
+            'sep':',', 'col_reference': 'tag',
+            'lut_map': alg_cfg_application['static_data']['registry_weather_stations']['lut_map'],
+            'lut_type': alg_cfg_application['static_data']['registry_weather_stations']['lut_type']
+        },
+        file_variable='registry_ws', file_io='input',
+        variable_template={
+            "dims_point": {"x": "fields", "y": "sections"},
+            "vars_point": {"registry_ws": "registry_ws"}
+        },
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo - registry reference'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
     ## DYNAMIC DATASETS MANAGEMENT
-    # source data points handler
-    source_data_points = DataLocal(
-        path=alg_cfg_application['dynamic_data_src']['ground']['path'],
-        file_name=alg_cfg_application['dynamic_data_src']['ground']['file_name'],
+    # source point codes handler
+    source_point_code = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['code']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['code']['file_name'],
         data_layout='points', data_mandatory=False, data_role='data',
-        file_deps=None,
+        file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='RAIN_POINTS', file_workflow='RAIN_WORKFLOW', file_io='input',
+        file_variable='WIND_SPEED_DATA_C', file_workflow='WIND_SPEED_WORKFLOW', file_io='input',
         file_args={
-            'delimiter': '\\s+', 'time_format': '%Y-%m-%d %H:%M',
-            'header': False, 'nodata': -9999,
-            'columns': {'lon': 0,'lat': 1, 'value': 2},
-            },
-        variable_template={
-            "dims_data": {"lon": "lon", "lat": "lat", "value": "data"},
-            "vars_data": {"rain": "rain"}
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'code': 'code',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit', }
         },
-        time_signature='step',
+        variable_template={
+            "dims_data": {"x": "data", "y": "weather_stations"},
+            "vars_data": {"WIND_SPEED_CODE": "wind_speed_code"}
+        },
+        time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
-        time_freq='h', time_direction='current',
-        logger=logging_handle, message=False, tag='source points rain'
+        time_freq='h', time_direction='forward',
+        logger=logging_handle, message=False, tag='source datasets - point codes'
     )
 
-    # source data sca handler
-    source_data_grid = DataLocal(
-        path=alg_cfg_application['dynamic_data_src']['srt']['path'],
-        file_name=alg_cfg_application['dynamic_data_src']['srt']['file_name'],
-        data_layout='grid', data_mandatory=False, data_role='data',
-        file_deps=None,
-        file_type='grid_2d', file_format='tif', file_mode='local',
-        file_variable='SRT', file_workflow='RAIN_WORKFLOW', file_io='input',
-        file_args=None,
-        variable_template={
-            "dims_data": {"longitude": "lon", "latitude": "lat"},
-            "vars_data": {"SRT": "srt"}
+    # source point data handler
+    source_point_data = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['data']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['data']['file_name'],
+        data_layout='points', data_mandatory=False, data_role='data',
+        file_deps={'registry': registry_ws},
+        file_type='points_2d', file_format='ascii', file_mode='local',
+        file_variable='WIND_SPEED_DATA_V', file_workflow='WIND_SPEED_WORKFLOW', file_io='input',
+        file_args={
+            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
+            'columns': {
+                'value': 'data',
+                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
+                'station_id': 'station_id', 'station_name': 'station_name',
+                'network': 'network', 'alert_area': 'alert_area',
+                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit',}
         },
-        time_signature='step',
+        variable_template={
+            "dims_data": {"x": "data", "y": "weather_stations"},
+            "vars_data": {"WIND_SPEED_VALUE": "wind_speed_value"}
+        },
+        time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
-        time_freq='h', time_direction='current',
-        logger=logging_handle, message=False, tag='source grid srt'
+        time_freq='h', time_direction='forward',
+        logger=logging_handle, message=False, tag='source datasets - point values'
     )
 
     # destination grid data handler
-    destination_grid_rain = DataLocal(
+    destination_grid_obj = DataLocal(
         path=alg_cfg_application['dynamic_data_dst']['path'],
         file_name=alg_cfg_application['dynamic_data_dst']['file_name'],
         data_layout='grid', data_role='data',
-        file_type='default', file_format='geotiff', file_mode='local',
-        file_variable='RAIN_GRID', file_workflow='RAIN_WORKFLOW', file_io='output',
+        file_type='grid_2d', file_format='tiff', file_mode='local',
+        file_variable='WIND_SPEED_GRID', file_workflow='WIND_SPEED_WORKFLOW', file_io='output',
         variable_template={
-            "dims_data": {"lon": "longitude", "lat": "latitude"},
+            "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
             "coord_data": {"longitude": "longitude", "latitude": "latitude"},
-            "vars_data": {"rain": "RAIN_GRISO"}
+            "vars_data": {
+                "wind_speed": "wind_speed"
+            }
         },
         time_signature='end', time_reference=alg_reference_time,
         time_period=1, time_format='%Y%m%d%H%M', time_direction='current',
-        logger=logging_handle, message=False, tag='destination grid rain'
+        logger=logging_handle, message=False, tag='destination datasets - map'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
@@ -261,14 +295,14 @@ def main(view_table: bool = False):
     # orchestrator settings
     orc_process = Orchestrator.configure(
         data_package_in={
-            'points_rain': source_data_points,
-            'srt': source_data_grid
+            'WIND_SPEED_DATA_V': source_point_data,
+            'WIND_SPEED_DATA_C': source_point_code
         },
-        data_package_out={'grid_rain': destination_grid_rain},
-        data_ref=None,
-        priority=None,
+        data_package_out={'WIND_SPEED_GRID': destination_grid_obj},
+        data_ref={'terrain': geo_grid},
+        priority=['WIND_SPEED_WORKFLOW'],
         configuration=alg_cfg_workflow,
-        tag_orchestrator='points_to_grid_rain', tag_logger='OrchestratorPoints',
+        tag_orchestrator='points_to_grid_wind_speed', tag_logger='OrchestratorPoints',
         logger=logging_handle
     )
     # orchestrator exec

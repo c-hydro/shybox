@@ -16,11 +16,15 @@ import numpy as np
 import xarray as xr
 import rasterio
 
+from shybox.default.lib_default_geo import crs_epsg
 from shybox.io_toolkit.lib_io_utils import make_file_path
+from shybox.geo_toolkit.lib_geo_coords import transform_from_coordinates, crs_from_coordinates
 
 # common decorators
 from shybox import with_logger, deprecated
 # ----------------------------------------------------------------------------------------------------------------------
+
+_NODATA_UNSET = object()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -151,10 +155,10 @@ def read_tiff_base(
 # method to write tiff file
 @with_logger(var_name='logger_stream')
 def write_tiff_base(
-        path, data, attrs,
+        path, data, attrs=None,
         transform=None, crs=None,
         name='NA',
-        dtype="float32", nodata=-9999.0, compress="deflate"):
+        dtype="float32", nodata=_NODATA_UNSET, compress="deflate"):
 
     # info start
     logger_stream.info_up(f"Write file {path} ... ")
@@ -167,19 +171,38 @@ def write_tiff_base(
     # check raster dimensions
     if values.ndim != 2: raise ValueError(f'Raster data must be 2D. Found shape: {values.shape}')
 
-    # get transform from attributes if not explicitly defined
-    if transform is None: transform = attrs.get("transform", None)
-    # get crs from attributes if not explicitly defined
-    if crs is None: crs = attrs.get("crs", None)
+    # Read georeferencing from the input DataArray when the caller omits it.
+    data_attrs = data.attrs if isinstance(data, xr.DataArray) else {}
+    attrs = {**data_attrs, **(attrs or {})}
+    if nodata is _NODATA_UNSET:
+        nodata = attrs.get('nodata')
+        if nodata is None:
+            nodata = -9999.0
+
+    # define transform (check different modes)
+    if transform is None:
+        transform = attrs.get('transform')
+    if transform is None and isinstance(data, xr.DataArray):
+        transform = data_attrs.get('transform')
+        if transform is None:
+            transform = transform_from_coordinates(data)
+
+    # define crs (check different modes)
+    if crs is None:
+        crs = attrs.get('crs')
+        if crs is None:
+            crs = data_attrs.get('crs')
+    if crs is None and isinstance(data, xr.DataArray):
+        crs = crs_from_coordinates(data)
 
     # check transform
     if transform is None:
         logger_stream.error('Geographical info "transform" is defined by NoneType')
-        raise ValueError('Raster transform is not defined.')
+        raise ValueError('Raster transform is not defined. Supply a transform or a DataArray with regular spatial coordinates.')
     # check crs
     if crs is None:
         logger_stream.error('Geographical info "crs" is defined by NoneType')
-        raise ValueError('Raster CRS is not defined.')
+        raise ValueError('Raster CRS is not defined. Supply a CRS or a DataArray with CRS metadata.')
 
     # write GeoTIFF
     with rasterio.open(
@@ -212,4 +235,5 @@ def write_tiff_base(
     logger_stream.info_down(f"Write file {path} ... DONE")
 
     return str(file_path)
+
 # ----------------------------------------------------------------------------------------------------------------------

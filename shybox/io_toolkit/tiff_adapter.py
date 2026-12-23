@@ -77,9 +77,6 @@ def adapt_grid2d_to_tiff(obj, **kwargs):
     if not isinstance(obj, xr.DataArray):
         raise TypeError("obj must be an xarray.DataArray")
 
-    # get values and attrs
-    values, attrs = obj.values, obj.attrs
-
     # get path and ancillary notes
     path = kwargs.get("file_path", None)
 
@@ -89,8 +86,8 @@ def adapt_grid2d_to_tiff(obj, **kwargs):
 
     # define transform and crs
     transform, crs = None, None
-    if ref is not None:
-        grid = ref['terrain']
+    grid = ref.get('terrain') if ref is not None else None
+    if grid is not None:
         # get transform
         try:
             transform = grid.rio.transform()
@@ -101,6 +98,10 @@ def adapt_grid2d_to_tiff(obj, **kwargs):
             crs = grid.rio.crs
         except Exception:
             crs = None
+        if transform is None:
+            transform = grid.attrs.get('transform')
+        if crs is None:
+            crs = grid.attrs.get('crs')
 
     # ensure path availability
     path = Path(path)
@@ -110,7 +111,7 @@ def adapt_grid2d_to_tiff(obj, **kwargs):
     # collect fx args
     fx_args = {
         "path": path,
-        "data": values, "attrs": attrs,
+        "data": obj, "attrs": obj.attrs,
         "transform": transform, "crs": crs,
         "name": var_name,
     }

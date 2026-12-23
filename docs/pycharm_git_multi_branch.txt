@@ -1,0 +1,22 @@
+Pull updates for both branches (one after the other, from PyCharm UI)
+
+PyCharm can only pull the branch you currently have checked out.
+But you can update both very quickly:
+
+1. Update dev
+
+Checkout dev
+Git → Branches → dev → Checkout
+
+Pull latest
+Git → Pull
+
+2. Update destine
+
+Checkout destine
+Git → Branches → destine → Checkout
+
+Pull latest
+Git → Pull
+
+This is the safest method.

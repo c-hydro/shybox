@@ -20,8 +20,8 @@ root in the SHYBOX environment:
 
 .. code-block:: bash
 
-   python workflow/dataset/convert/app_converter_workflow_hmc_destine_icon.py \
-     -settings_file workflow/dataset/convert/app_converter_workflow_hmc_destine_icon.json \
+   python workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_icon.py \
+     -settings_file workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_icon.json \
      -time "2026-11-09 10:00"
 
 The reference time and settings are application-specific. Inspect each script's
@@ -37,7 +37,8 @@ Conversion applications
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 The converters in ``workflow/dataset/convert/`` adapt source products to the
-grid, time-series and variable layouts expected by downstream workflows.
+grid, time-series and variable layouts expected by downstream workflows. The
+paths below are relative to that directory.
 
 .. list-table:: Dataset conversion applications
    :header-rows: 1
@@ -46,42 +47,52 @@ grid, time-series and variable layouts expected by downstream workflows.
    * - Application
      - Operation
      - Example settings
-   * - ``app_converter_workflow_hmc_destine_icon.py``
+   * - ``nwp/app_converter_workflow_hmc_destine_icon.py``
      - Convert DESTINE ICON forecasts to HMC grid forcing.
-     - ``app_converter_workflow_hmc_destine_icon.json``
-   * - ``app_converter_workflow_hmc_destine_ifs.py``
+     - ``nwp/app_converter_workflow_hmc_destine_icon.json``
+   * - ``nwp/app_converter_workflow_hmc_destine_ifs.py``
      - Convert DESTINE IFS forecast fields to HMC grid forcing.
-     - ``app_converter_workflow_hmc_destine_ifs.json``
-   * - ``app_converter_workflow_hmc_fp_icon_vda.py``
+     - ``nwp/app_converter_workflow_hmc_destine_ifs.json``
+   * - ``nwp/app_converter_workflow_hmc_fp_icon_vda.py``
      - Convert Flood-PROOFS ICON inputs for the VdA HMC workflow.
-     - ``app_converter_workflow_hmc_fp_icon_vda.json``
-   * - ``app_converter_workflow_hmc_grid2ts_main.py``
+     - ``nwp/app_converter_workflow_hmc_fp_icon_vda.json``
+   * - ``hmc/app_converter_workflow_hmc_grid2ts_main.py``
      - Extract grid fields at configured sections or points into time series.
-     - ``app_converter_workflow_hmc_grid2ts_marche.json``
-   * - ``app_converter_workflow_hmc_itwater_forcing.py``
+     - ``hmc/app_converter_workflow_hmc_grid2ts_marche.json``
+   * - ``hmc/app_converter_workflow_hmc_itwater_forcing.py``
      - Prepare HMC forcing from the Italy Water input layout.
-     - ``app_converter_workflow_hmc_itwater_forcing.json``
-   * - ``app_converter_workflow_hmc_itwater_updating.py``
+     - ``hmc/app_converter_workflow_hmc_itwater_forcing.json``
+   * - ``hmc/app_converter_workflow_hmc_itwater_updating.py``
      - Prepare HMC state/update fields from Italy Water inputs.
-     - ``app_converter_workflow_hmc_itwater_updating.json``
-   * - ``app_converter_workflow_hmc_iwrn.py``
+     - ``hmc/app_converter_workflow_hmc_itwater_updating.json``
+   * - ``hmc/app_converter_workflow_hmc_iwrn.py``
      - Convert IWRN input products into HMC-compatible forcing.
-     - ``app_converter_workflow_hmc_iwrn.json``
-   * - ``app_converter_workflow_s3m_itwater_forcing.py``
+     - ``hmc/app_converter_workflow_hmc_iwrn.json``
+   * - ``s3m/app_converter_workflow_s3m_itwater_forcing.py``
      - Prepare S3M forcing from the Italy Water input layout.
-     - ``app_converter_workflow_s3m_itwater_forcing.json``
-   * - ``app_converter_workflow_obs_point2grid_rain_main.py``
+     - ``s3m/app_converter_workflow_s3m_itwater_forcing.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_rain_main.py``
      - Interpolate point rainfall observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_rain_vda.json``
-   * - ``app_converter_workflow_obs_point2grid_airt_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_rain_vda.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_airt_main.py``
      - Interpolate point air-temperature observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_airt_vda.json``
-   * - ``app_converter_workflow_obs_point2grid_hs_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_airt_vda.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_hs_main.py``
      - Interpolate point snow-height observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_hs_vda.json``
-   * - ``app_converter_workflow_obs_point2ts_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_hs_vda.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_relative_humidity_main.py``
+     - Interpolate relative humidity to a grid.
+     - ``obs/app_converter_workflow_obs_point2grid_relative_humidity.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_wind_speed_main.py``
+     - Interpolate wind speed to a grid.
+     - ``obs/app_converter_workflow_obs_point2grid_wind_speed.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation_main.py``
+     - Interpolate incoming radiation to a grid.
+     - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation.json``
+   * - ``obs/app_converter_workflow_obs_point2ts_main.py``
      - Convert point observations to section/time-series products.
-     - ``app_converter_workflow_obs_point2ts_marche.json``; ``..._po.json``
+     - ``obs/app_converter_workflow_obs_point2ts_marche.json`` and
+       ``obs/app_converter_workflow_obs_point2ts_po.json``
 
 For operational ICON/IFS workflows, validate source cycles, coordinate names,
 units and output periods against the model inputs. Point interpolation settings
@@ -91,6 +102,19 @@ registry and geometry.
 
 Merging and rainfall disaggregation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a local merge, use the launcher with a merger filename and its usual
+arguments. It checks the Python environment before starting the merger and
+runs ``setup_shybox_base.sh`` if setup is needed.
+
+.. code-block:: bash
+
+   workflow/dataset/merge/run_merging.sh app_merger_by_domain_workflow_hmc_sm.py \
+     -settings_file app_merger_by_domain_workflow_hmc_sm.json -time "2026-11-09 10:00"
+
+The default environment is ``conda/envs/shybox_base_libraries`` in the
+repository. Set ``SHYBOX_CONDA_ROOT`` and ``SHYBOX_CONDA_ENV`` for a different
+Conda prefix or environment name.
 
 .. list-table:: Dataset merge and disaggregation applications
    :header-rows: 1

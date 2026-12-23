@@ -14,8 +14,8 @@ For example, the IFS conversion pair is:
 
 .. code-block:: text
 
-   workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.py
-   workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.json
+   workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.py
+   workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.json
 
 Copy the settings to an experiment directory so that you can track changes
 without editing the reference example:
@@ -23,7 +23,7 @@ without editing the reference example:
 .. code-block:: bash
 
    mkdir -p exec/my_experiment
-   cp workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.json \
+   cp workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.json \
       exec/my_experiment/converter_ifs.json
 
 Set paths and times
@@ -54,7 +54,7 @@ With the scientific environment active and the repository on ``PYTHONPATH``:
 
 .. code-block:: bash
 
-   python workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.py \
+   python workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.py \
       -settings_file "$PWD/exec/my_experiment/converter_ifs.json"
 
 This is a command template, not a bundled runnable demonstration. Some drivers

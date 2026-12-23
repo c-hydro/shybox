@@ -4,9 +4,12 @@ Workflow guide and status
 Dataset workflows
 -----------------
 
-``workflow/dataset/convert/`` contains drivers for numerical-weather and
-observed-data conversion, including IFS, ICON, station-to-grid and
-grid-to-time-series applications.
+``workflow/dataset/convert/`` contains four groups of converters:
+
+* ``nwp/`` converts IFS and ICON forecasts.
+* ``obs/`` converts station observations to grids or time series.
+* ``hmc/`` prepares HMC forcing and state updates and extracts grid time series.
+* ``s3m/`` prepares S3M forcing.
 
 ``workflow/dataset/merge/`` combines data by domain or time. Select the HMC or
 S3M variant that matches your file formats and model configuration.

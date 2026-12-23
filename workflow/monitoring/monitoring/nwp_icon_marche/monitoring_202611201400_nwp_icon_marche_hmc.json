@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "execution_id": "5141f8cb85f44f37953d3f82055a44cf",
+  "run_name": "nwp_icon_marche",
+  "application": "hmc",
+  "run_time": "2026-11-20T14:00:00.000000Z",
+  "run_domain": "marche",
+  "run_mode": "deterministic",
+  "ensemble": null,
+  "task_id": null,
+  "host": "delogu",
+  "pid": 225177,
+  "status": "succeeded",
+  "started_at": "2026-11-20T14:56:56.238940Z",
+  "updated_at": "2026-11-20T14:57:12.415219Z",
+  "finished_at": "2026-11-20T14:57:12.414987Z",
+  "exit_code": 0,
+  "duration_seconds": 16.176,
+  "error": null,
+  "outputs": [],
+  "output_status": "unknown"
+}

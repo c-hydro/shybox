@@ -863,6 +863,16 @@ class Dataset(ABC, metaclass=DatasetMeta):
         # get full location of file (based on time reference)
         full_location = self.get_key(time_reference, **kwargs)
 
+        # check full location of file
+        flag_placeholders, list_placeholders = self.get_placeholders(full_location)
+        if flag_placeholders:
+            message = (
+                f'File location "{full_location}" contains unresolved placeholders: '
+                f'{", ".join(list_placeholders)}'
+            )
+            self.logger.error(message)
+            raise ValueError(message)
+
         # check memory active (if defined true or false)
         if 'memory_active' in kwargs:
             self.memory_active = kwargs.pop('memory_active')
@@ -950,14 +960,6 @@ class Dataset(ABC, metaclass=DatasetMeta):
 
         # info log start (source case)
         log_data('start', name=name, time=time_reference, from_memory=False)
-
-        # check full location of file
-        flag_placeholders, list_placeholders = self.get_placeholders(full_location)
-        if flag_placeholders:
-            self.logger.warning(
-                f'File location "{full_location}" contains unresolved placeholders: '
-                f'{", ".join(map(str, list_placeholders))}'
-            )
 
         # file format specific reading
         if self.file_format in ['csv', 'json', 'txt', 'shp', 'ascii']:
@@ -1616,9 +1618,6 @@ class Dataset(ABC, metaclass=DatasetMeta):
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
-# helpers
-# print logging message
-@with_logger(var_name="logger_stream")
 # Helper to print logging messages
 @with_logger(var_name="logger_stream")
 def log_data(stage, name=None, time=None, from_memory=False, reference=None):
