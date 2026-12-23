@@ -31,6 +31,12 @@ set -Eeuo pipefail
 # =======================================================================================
 
 #-----------------------------------------------------------------------------------------
+# Set SHYBOX_WITH_EXTERNAL=1 to fetch the external toolkit revisions pinned by Git.
+if [[ "${SHYBOX_WITH_EXTERNAL:-0}" == 1 ]]; then
+    repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+    git -C "$repo_root" submodule update --init --recursive -- shybox/external_toolkit
+fi
+
 # Script information
 script_name='SHYBOX ENVIRONMENT - PYTHON LIBRARIES FOR BASE LIBRARY - CONDA'
 script_version="1.7.4"

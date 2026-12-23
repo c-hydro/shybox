@@ -43,7 +43,7 @@ from shybox.config_toolkit.arguments_handler import ArgumentsManager
 from shybox.config_toolkit.config_handler import ConfigManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_grid_toolkit.grids_adapter import exec_interpolate_data
+from shybox.processing_grid_toolkit.grids_adapter import exec_interpolate_data_generic
 from shybox.processing_grid_toolkit.lib_proc_mask import mask_data_by_ref
 from shybox.processing_grid_toolkit.lib_proc_compute_rain import convert_rain_units
 from shybox.processing_grid_toolkit.lib_proc_compute_temperature import convert_temperature_units

@@ -1,6 +1,6 @@
 # SHYBOX — Snow and Hydrologic Modeling Toolbox
 
-[![Version 1.7.5](https://img.shields.io/badge/version-1.7.5-blue)](pyproject.toml)
+[![Version 1.7.6](https://img.shields.io/badge/version-1.7.6-blue)](pyproject.toml)
 [![Documentation Status](https://readthedocs.org/projects/shybox/badge/?version=latest)](https://shybox.readthedocs.io/en/latest/)
 [![Documentation build](https://github.com/c-hydro/shybox/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/c-hydro/shybox/actions/workflows/docs.yml)
 [![License](https://img.shields.io/badge/license-EUPL--1.2-blue.svg)](LICENSE)
@@ -13,16 +13,21 @@
 
 SHYBOX brings the stages of a modeling application into a consistent workflow: prepare observations and weather forecasts, organize model inputs, configure and run simulations, then analyze, display and monitor their outputs. Reusable components handle configuration, datasets, time, logging and processing orchestration.
 
-## Release 1.7.5
+## Release 1.7.6
 
-Version **1.7.5** expands the hourly weather-station CSV to include the
-station ID, altitude, network, alert area, unit, and other observation metadata.
-The original six columns stay first. The quality code preserves finite SQL
-values and defaults to zero when no finite code is available. See the
-[downloader guide](docs/downloader_workflows.rst) and [changelog](CHANGELOG).
+SHYBOX 1.7.6 maps weather-station observations to grids for rain, air
+temperature, snow height, relative humidity, wind speed and incoming radiation.
+Rain uses PRISM's GRISO interpolator. Temperature uses station elevations
+when available. Both support optional station quality codes.
 
-The point-to-map update on `main` reads station rows and optional quality
-codes from one hourly CSV and produces georeferenced temperature maps.
+Find each converter and its settings in the [workflow application map](docs/applications.rst).
+Converters now live under `workflow/dataset/convert/{obs,nwp,hmc,s3m}/`.
+The map also covers domain and time merging and RainFARM disaggregation.
+
+To fetch PRISM and RFarm into `shybox/external_toolkit/`, clone with
+`git clone --recurse-submodules https://github.com/c-hydro/shybox.git`
+or run `git submodule update --init --recursive` in an existing checkout.
+See [installation](docs/installation.rst) and the [changelog](CHANGELOG).
 
 Runner examples are in [`workflow/runner/execution/`](workflow/runner/execution/)
 and dataset preparation examples in [`workflow/runner/datasets/`](workflow/runner/datasets/).

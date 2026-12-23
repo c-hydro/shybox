@@ -1,0 +1,6 @@
+[submodule "shybox/external_toolkit/prism"]
+	path = shybox/external_toolkit/prism
+	url = https://github.com/c-hydro/prism.git
+[submodule "shybox/external_toolkit/rfarm"]
+	path = shybox/external_toolkit/rfarm
+	url = https://github.com/c-hydro/rfarm.git

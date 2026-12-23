@@ -35,8 +35,8 @@ root in the SHYBOX environment:
 
 .. code-block:: bash
 
-   python workflow/dataset/convert/app_converter_workflow_hmc_destine_icon.py \
-     -settings_file workflow/dataset/convert/app_converter_workflow_hmc_destine_icon.json \
+   python workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.py \
+     -settings_file workflow/dataset/convert/nwp/app_converter_workflow_hmc_destine_ifs.json \
      -time "2026-11-09 10:00"
 
 The reference time and settings are application-specific. Inspect each script's
@@ -49,6 +49,9 @@ available.
 
 Downloader
 ----------
+
+Use ``app_downloader_workflow_obs_ws_main.py`` for weather stations and
+``app_downloader_workflow_obs_dam_main.py`` for dam observations.
 
 The weather-station and dam downloaders in ``workflow/downloader/``
 query PostgreSQL and write one CSV per active variable and hour. Each workflow
@@ -67,6 +70,14 @@ Weather-station exports include station metadata and a quality-code column. See
 Datasets
 --------
 
+.. warning::
+
+   Six historical scripts require the unavailable
+   ``shybox.orchestrator_toolkit.old`` module. Use their configurations
+   for reference only. They are the DESTINE ICON, HMC IWRN, HMC Italy Water
+   updating and S3M Italy Water forcing converters, and the HMC ET and RT
+   domain mergers. The Flood-PROOFS ICON converter uses the current adapter.
+
 Conversion applications
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -80,42 +91,55 @@ grid, time-series and variable layouts expected by downstream workflows.
    * - Application
      - Operation
      - Example settings
-   * - ``app_converter_workflow_hmc_destine_icon.py``
+   * - ``nwp/app_converter_workflow_hmc_destine_icon.py``
      - Convert DESTINE ICON forecasts to HMC grid forcing.
-     - ``app_converter_workflow_hmc_destine_icon.json``
-   * - ``app_converter_workflow_hmc_destine_ifs.py``
+     - ``nwp/app_converter_workflow_hmc_destine_icon.json``
+   * - ``nwp/app_converter_workflow_hmc_destine_ifs.py``
      - Convert DESTINE IFS forecast fields to HMC grid forcing.
-     - ``app_converter_workflow_hmc_destine_ifs.json``
-   * - ``app_converter_workflow_hmc_fp_icon.py``
+     - ``nwp/app_converter_workflow_hmc_destine_ifs.json``
+   * - ``nwp/app_converter_workflow_hmc_fp_icon.py``
      - Convert Flood-PROOFS ICON inputs to HMC grid forcing for the selected case.
-     - ``app_converter_workflow_hmc_fp_icon.json``
-   * - ``app_converter_workflow_hmc_grid2ts_main.py``
+     - ``nwp/app_converter_workflow_hmc_fp_icon.json``
+   * - ``hmc/app_converter_workflow_hmc_grid2ts_main.py``
      - Extract grid fields at configured sections or points into time series.
-     - ``app_converter_workflow_hmc_grid2ts_marche.json``
-   * - ``app_converter_workflow_hmc_itwater_forcing.py``
+     - ``hmc/app_converter_workflow_hmc_grid2ts_marche.json``
+   * - ``hmc/app_converter_workflow_hmc_itwater_forcing.py``
      - Prepare HMC forcing from the Italy Water input layout.
-     - ``app_converter_workflow_hmc_itwater_forcing.json``
-   * - ``app_converter_workflow_hmc_itwater_updating.py``
+     - ``hmc/app_converter_workflow_hmc_itwater_forcing.json``
+   * - ``hmc/app_converter_workflow_hmc_itwater_updating.py``
      - Prepare HMC state/update fields from Italy Water inputs.
-     - ``app_converter_workflow_hmc_itwater_updating.json``
-   * - ``app_converter_workflow_hmc_iwrn.py``
+     - ``hmc/app_converter_workflow_hmc_itwater_updating.json``
+   * - ``hmc/app_converter_workflow_hmc_iwrn.py``
      - Convert IWRN input products into HMC-compatible forcing.
-     - ``app_converter_workflow_hmc_iwrn.json``
-   * - ``app_converter_workflow_s3m_itwater_forcing.py``
+     - ``hmc/app_converter_workflow_hmc_iwrn.json``
+   * - ``s3m/app_converter_workflow_s3m_itwater_forcing.py``
      - Prepare S3M forcing from the Italy Water input layout.
-     - ``app_converter_workflow_s3m_itwater_forcing.json``
-   * - ``app_converter_workflow_obs_point2grid_rain_main.py``
+     - ``s3m/app_converter_workflow_s3m_itwater_forcing.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_rain_main.py``
      - Interpolate point rainfall observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_rain.json``
-   * - ``app_converter_workflow_obs_point2grid_airt_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_rain.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_airt_main.py``
      - Interpolate point air-temperature observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_airt.json``
-   * - ``app_converter_workflow_obs_point2grid_hs_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_airt.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_hs_main.py``
      - Interpolate point snow-height observations to a grid.
-     - ``app_converter_workflow_obs_point2grid_hs.json``
-   * - ``app_converter_workflow_obs_point2ts_main.py``
+     - ``obs/app_converter_workflow_obs_point2grid_hs.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_relative_humidity_main.py``
+     - Interpolate station relative humidity onto the terrain grid.
+     - ``obs/app_converter_workflow_obs_point2grid_relative_humidity.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_wind_speed_main.py``
+     - Interpolate station wind speed onto the terrain grid.
+     - ``obs/app_converter_workflow_obs_point2grid_wind_speed.json``
+   * - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation_main.py``
+     - Interpolate station incoming radiation onto the terrain grid.
+     - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation.json``
+   * - ``obs/app_converter_workflow_obs_point2ts_main.py``
      - Convert point observations to section/time-series products.
-     - ``app_converter_workflow_obs_point2ts_marche.json``; ``..._po.json``
+     - ``obs/app_converter_workflow_obs_point2ts_marche.json``; ``obs/app_converter_workflow_obs_point2ts_po.json``
+
+Paths in this table are relative to ``workflow/dataset/convert/``.
+Use ``obs/`` for station observations and ``nwp/`` for forecast products.
+The ``hmc/`` and ``s3m/`` directories contain model-specific conversions.
 
 For operational ICON/IFS workflows, validate source cycles, coordinate names,
 units and output periods against the model inputs. Point interpolation settings
@@ -123,10 +147,37 @@ also define station metadata, interpolation limits and the target reference
 grid. Do not reuse one domain's paths for another domain without checking its
 registry and geometry.
 
+Rainfall from stations to maps
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+After :ref:`external-toolkit-setup`, set the case, time and input paths
+listed in the rain script. From the repository root, run
+
+.. code-block:: bash
+
+   python workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain_main.py \
+     -settings_file workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain.json \
+     -time "2026-12-23 10:00"
+
+The example reads ``weather_stations_rain_YYYYMMDDHH00.csv``, selects the
+hour and interpolates nonnegative measurements onto the reference DEM.
+GRISO uses fixed correlation and a 30 km radius by default. Check the
+resulting ``rain_by_griso_*.tif`` against the reference grid.
+
+Rain and air temperature accept quality codes up to 8. Missing codes leave
+observations eligible unless ``code_mandatory`` is true. Embedded codes
+take priority over codes matched by station ID. Missing measurements
+remain excluded even when the quality code is valid.
+
 .. _vda-air-temperature-from-stations-to-maps:
 
 Air temperature from stations to maps
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Temperature interpolation uses station elevations from the observations or
+registry when available. With no valid elevations it uses inverse distance
+weighting. If the elevation fit fails, check the warning and the resulting
+grid for missing values.
 
 The air-temperature converter reads semicolon-delimited station rows. Each
 row uses ``time`` for the observation hour, ``value`` for the temperature,
@@ -151,6 +202,12 @@ for an array with geographic longitude and latitude axes.
 
 Merging and rainfall disaggregation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The merger scripts and JSON files are in ``workflow/dataset/merge/``.
+Choose a domain merger to combine spatial tiles or the time merger to
+combine periods. The RainFARM script and settings are in
+``workflow/dataset/disaggregate/``. It downscales rainfall into ensembles
+and requires :ref:`external-toolkit-setup`.
 
 .. list-table:: Dataset merge and disaggregation applications
    :header-rows: 1
@@ -178,6 +235,14 @@ Merging and rainfall disaggregation
      - Create RainFARM rainfall ensembles from ICON input.
      - ``app_rfarm_workflow_hmc_icon.json``
 
+To launch a merger through the Conda environment helper, run
+
+.. code-block:: bash
+
+   cd workflow/dataset/merge
+   bash run_merging.sh app_merger_by_time_workflow_s3m_base_main.py \
+     -settings_file app_merger_by_time_workflow_s3m_base_example.json
+
 Merge applications require aligned variable names, grids, times and no-data
 values. The RainFARM application depends on the optional RFarm integration and
 its ancillary configuration. Its implementation is under active development;
@@ -186,6 +251,16 @@ review the current workflow status before relying on it operationally.
 See :doc:`dataset_execution`, :doc:`dataset_planning` and :doc:`dataset_modes`
 for the supported HMC/S3M dataset runners, deterministic/probabilistic
 separation, time planning and member output checks.
+
+Monitoring
+----------
+
+In ``workflow/monitoring/``, start with ``app_monitoring_main_example.py``
+for execution records and ``app_monitoring_memory_example.py`` for resource
+samples. Use ``app_monitoring_status_demo.py`` for status transitions.
+The ruler examples are ``app_monitoring_ruler_demo.py`` and
+``app_monitoring_ruler_example.py``, with ``app_monitoring_ruler_workload.py``
+as the workload. See :doc:`monitoring` for record formats and usage.
 
 .. _geography-and-output-analysis:
 
@@ -248,7 +323,7 @@ Use :doc:`runners` for model/version settings, executable paths, namelist
 inspection and launch commands. Use :doc:`dataset_summaries` to check forcing
 files before execution.
 
-The parallel dataset implementation in
+The parallel dataset script ``app_runner_workflow_hmc_datasets_parallel.py`` in
 ``workflow/runner/datasets_parallel/`` is an experiment, not a supported
 application in this documentation edition. The old S3M domain merger under
 ``workflow/dataset/merge/old/`` is retained for reference. Historical runner

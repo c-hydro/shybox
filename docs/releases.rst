@@ -1,6 +1,21 @@
 Current release
 ======================================================================
 
+SHYBOX 1.7.6 — From station observations to grids
+----------------------------------------------------------------------
+
+Prepared on 23 December 2026. The :ref:`dataset application map <prepare-datasets>`
+pairs each converter with its settings and covers domain merging, time
+merging and rainfall disaggregation. Update script paths to include the
+new ``obs``, ``nwp``, ``hmc`` or ``s3m`` subdirectory.
+
+The point-to-grid adapter supports six observed variables. Rain and temperature
+can use quality flags from station rows or a separate table. GeoTIFF output
+uses the grid coordinates and missing-value metadata. Incomplete dataset
+paths now raise an error before cache lookup or file access.
+
+See :ref:`external-toolkit-setup` to download PRISM and RFarm.
+
 SHYBOX 1.7.5 — Weather-station CSV metadata and quality codes
 ----------------------------------------------------------------------
 

@@ -20,9 +20,9 @@ TIME_START='2026-02-06 12:00';
 TIME_END='2026-02-06 19:00';
 
 DOMAIN_NAME='PoBasin';
-PATH_GEO='/home/fabio/Desktop/shybox/dset/case_study_destine/converter_hmc/geo/';
-PATH_SRC='/home/fabio/Desktop/shybox/dset/case_study_destine/converter_hmc/data/obs/';
-PATH_DST='/home/fabio/Desktop/shybox/exec/case_study_destine/converter_hmc/data/time_series/';
+PATH_GEO='$HOME/shybox/dset/case_study_destine/converter_hmc/geo/';
+PATH_SRC='$HOME/shybox/dset/case_study_destine/converter_hmc/data/obs/';
+PATH_DST='$HOME/shybox/exec/case_study_destine/converter_hmc/data/time_series/';
 PATH_TMP=$HOME/Desktop/shybox/exec/case_study_destine/converter_hmc/tmp/;
 PATH_LOG=$HOME/Desktop/shybox/exec/case_study_destine/converter_hmc/log/;
 
@@ -45,8 +45,7 @@ from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_points_toolkit.lib_proc_join import join_points_to_time_series
-from shybox.processing_points_toolkit.points_adapter import exec_join_points_to_time_series
+from shybox.processing_points_toolkit.points_to_timeseries_adapter import exec_join_points_to_time_series
 
 from shybox.orchestrator_toolkit.orchestrator_handler_config import OrchestratorConfig as Orchestrator
 from shybox.dataset_toolkit.dataset_handler_local import DataLocal

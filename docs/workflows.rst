@@ -6,7 +6,9 @@ Dataset workflows
 
 ``workflow/dataset/convert/`` contains drivers for numerical-weather and
 observed-data conversion, including IFS, ICON, station-to-grid and
-grid-to-time-series applications.
+grid-to-time-series applications. Choose ``nwp`` for forecasts, ``obs`` for
+station data and ``hmc`` or ``s3m`` for model-specific conversions.
+See the :ref:`application map <prepare-datasets>` for scripts and settings.
 
 ``workflow/dataset/merge/`` combines data by domain or time. Select the HMC or
 S3M variant that matches your file formats and model configuration.
@@ -202,9 +204,8 @@ example workflow. In the inspected development baseline:
 
 * The RFarm adapter is a scaffold. Work on its model call, ancillary file
   collection and sequential output conversion is ongoing.
-* The IFS converter imports ``exec_interpolate_data``, while the inspected grid
-  adapter defines ``exec_interpolate_data_generic``. Check this interface before
-  using that converter as a runnable example.
+* Six legacy applications still import the retired grid orchestrator.
+  See the :ref:`application map <prepare-datasets>` for the affected entries.
 * Some example paths are specific to development machines or geographic domains.
 * The test directory includes manual examples and fixtures; coverage of complete
   scientific workflows is limited.

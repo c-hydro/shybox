@@ -13,7 +13,7 @@ import pandas as pd
 import xarray as xr
 
 # import external libraries
-from prism.griso import GrisoInterpolator
+from shybox.external_toolkit import check_external_toolkit
 
 # common decorators
 from shybox import with_logger
@@ -26,6 +26,10 @@ def interpolate_griso(data: pd.DataFrame, grid: xr.DataArray,
                       radius_km: float = 30, correlation: str = 'fixed',
                       station_no_data: float = -9999, background_no_data: float = None,
                       **kwargs):
+
+    if not check_external_toolkit('prism'):
+        raise ImportError("GRISO requires PRISM. Run git submodule update --init --recursive.")
+    from prism.griso import GrisoInterpolator
 
     # define griso configuration
     griso_config = {'radius_km': radius_km, 'correlation': correlation}

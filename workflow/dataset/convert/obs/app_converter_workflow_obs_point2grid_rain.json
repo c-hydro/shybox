@@ -20,8 +20,7 @@
           "domain_name": "DOMAIN_NAME", "case": "DOMAIN_NAME",
           "path_geo": "PATH_GEO",
           "path_dynamic_source": "PATH_SRC", "path_dynamic_destination": "PATH_DST",
-          "file_time_source_ground": "TIME_RUN", "file_time_source_srt": "TIME_RUN",
-          "file_time_destination": "TIME_RUN",
+          "file_time_source": "TIME_RUN", "file_time_destination": "TIME_RUN",
           "time_run": "TIME_RUN", "time_period" : "TIME_PERIOD",
           "time_start": "TIME_START", "time_end": "TIME_END",
           "path_app": "PATH_APP",
@@ -33,8 +32,7 @@
         "path_geo": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "string", "path_time_destination": "string",
-        "file_time_source_ground": "timestamp",  "file_time_source_srt": "timestamp",
-        "file_time_destination": "timestamp",
+        "file_time_source": "timestamp",  "file_time_destination": "timestamp",
         "time_direction": "string", "time_run": "string",
         "time_start": "string", "time_end": "string",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
@@ -48,9 +46,8 @@
         "domain_name": "string", "case": "string",
         "path_geo": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
-        "path_time_source": "", "path_time_destination": "%Y/%m/%d/",
-        "file_time_source_ground": "%Y%m%d_%H%M", "file_time_source_srt": "%Y%m%d%H%M",
-        "file_time_destination": "%Y%m%d%H%M",
+        "path_time_source": "%Y/%m/%d/", "path_time_destination": "%Y/%m/%d/",
+        "file_time_source": "%Y%m%d%H%M", "file_time_destination": "%Y%m%d%H%M",
         "time_direction": "string", "time_run": "%Y%m%d%H00",
         "time_start": "%Y%m%d%H00", "time_end": "%Y%m%d%H00",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
@@ -73,25 +70,18 @@
     },
     "static_data": {
       "raster_terrain": {
-        "path": "{path_geo}/",
+        "path": "{path_geo}/land/",
         "file_name": "{case}.dem.txt"
       }
     },
     "dynamic_data_src": {
-      "ground": {
-        "path": "{path_dynamic_source}/ground/{path_time_source}/",
-        "file_name": "raingauge_cell_value_{file_time_source_ground}.txt",
-        "format": "ascii"
-      },
-      "srt": {
-        "path": "{path_dynamic_source}/srt/{path_time_source}/",
-        "file_name": "SRT1_{file_time_source_srt}.tif",
-        "format": "tiff"
-      }
+      "path": "{path_dynamic_source}/{path_time_source}/",
+      "file_name": "weather_stations_rain_{file_time_source}.csv",
+      "format": "csv"
     },
     "dynamic_data_dst": {
       "path": "{path_dynamic_destination}/{path_time_destination}/",
-      "file_name": "griso_fixed_{file_time_destination}.tif",
+      "file_name": "rain_by_griso_{file_time_destination}.tif",
       "format": "geotiff", "type": "default"
     }
   },
@@ -105,9 +95,10 @@
         "RAIN_WORKFLOW": [
           {
             "function": "exec_interpolate_points_rain",
-            "datasets": {"data": "rain", "grid": "srt"},
+            "datasets": {"data": "rain"},
             "results": {"precipit": "rain"},
             "args": {
+              "debug_results": false,
               "fill_value": -9999,
               "station_no_data": -9999, "background_no_data": -9999,
               "radius_km": 30, "correlation": "fixed",
@@ -118,11 +109,11 @@
     }
   },
   "log": {
-    "path": "{path_log}/{case}", "file_name": "converter_point2grid_rain.txt",
-    "handlers": ["file","stream"]
+    "path": "{path_log}/{domain_name}", "file_name": "converter_point2grid_rain.txt",
+    "handlers": ["file", "stream"]
   },
   "tmp": {
-    "path": "{path_tmp}/{case}",
+    "path": "{path_tmp}/{domain_name}",
     "file_name": null
   }
 }

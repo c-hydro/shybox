@@ -1,29 +1,45 @@
 #!/usr/bin/python3
 """
-SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - RAIN
+SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - SNOW HEIGHT
 
 __date__ = '20261008'
 __version__ = '1.0.0'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
-     Andrea Libertino (andrea.libertino@cimafoundation.org),'
+     Andrea Libertino (andrea.libertino@cimafoundation.org),
+     Lucia Ferrarin (lucia.ferrarin@cimafoundation.org),
+     Francesco Avanzi (francesco.avanzi@cimafoundation.org)'
 __library__ = 'shybox'
 
 General command line:
-python app_converter_workflow_obs_point2grid_rain_main.py -settings_file app_converter_workflow_obs_point2grid_rain.json -time "YYYY-MM-DD HH:MM"
+python app_workflow_main.py -settings_file configuration.json -time "YYYY-MM-DD HH:MM"
 
-Example environment:
-export DOMAIN_NAME="<case>"
-export PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo"
-export PATH_SRC="$PWD/cases/${DOMAIN_NAME}/input"
-export PATH_DST="$PWD/run/${DOMAIN_NAME}/maps"
-export PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp"
-export PATH_LOG="$PWD/run/${DOMAIN_NAME}/log"
-export TIME_RUN="2026-11-29 13:00" TIME_PERIOD=1
-export TIME_START="2026-11-29 13:00" TIME_END="2026-11-29 13:00"
+Examples of environment variables declarations:
+# time info
+TIME_RUN="2026-01-01 11:34";
+TIME_PERIOD=1;
+TIME_FREQUENCY='D'
+TIME_START='2026-01-01 10:00';
+TIME_END='2026-01-01 10:00';
+# domain info
+DOMAIN_NAME='vda';
+
+# path(s) data
+PATH_GEO='$HOME/shybox/dset/case_study_vda/converter_s3m/geo/';
+PATH_SRC='$HOME/shybox/dset/case_study_vda/converter_s3m/data/';
+PATH_DST='$HOME/shybox/exec/case_study_vda/converter_s3m/data/';
+PATH_TMP=$HOME/Desktop/shybox/exec/case_study_vda/converter_s3m/tmp/;
+PATH_LOG=$HOME/Desktop/shybox/exec/case_study_vda/converter_s3m/log/;
+# path(s) libraries
+PROJ_DATA=$CONDA_PREFIX/share/proj;
+PROJ_LIB=
+
+# Set env variables to use proj 8.0.0 or proj 6.0.0
+PROJ_DATA=$CONDA_PREFIX/share/proj;
+PROJ_LIB=
 
 Version(s):
-20261015 (1.0.0) --> Beta release for shybox package
+20260901 (1.0.0) --> Beta release for shybox package
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -39,7 +55,7 @@ from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_points_toolkit.points_adapter import exec_interpolate_points_rain
+from shybox.processing_points_toolkit.points_to_grid_adapter import exec_interpolate_points_hs
 
 from shybox.orchestrator_toolkit.orchestrator_handler_config import OrchestratorConfig as Orchestrator
 from shybox.dataset_toolkit.dataset_handler_local import DataLocal
@@ -79,7 +95,7 @@ def main(view_table: bool = False):
     alg_cfg_application = alg_cfg_obj.fill_obj_from_lut(
         section=alg_cfg_application,
         resolve_time_placeholders=False, time_keys=('time_start', 'time_end', 'time_period'),
-        template_keys=('path_time_source', 'file_time_source_ground', 'file_time_source_srt',
+        template_keys=('path_time_source', 'file_time_source_ground', 'file_time_source_s3m',
                        'path_time_destination', 'file_time_destination', )
     )
     # view application section
@@ -123,7 +139,7 @@ def main(view_table: bool = False):
 
     # define logging instance
     logging_handle = LoggingManager(
-        name="shybox_algorithm_converter_hmc_points2grid_rain",
+        name="shybox_algorithm_converter_hmc_points2grid_hs",
         level=logging.INFO, use_arrows=True, arrow_dynamic=True, arrow_tag="algorithm",
         set_as_current=True)
     # ------------------------------------------------------------------------------------------------------------------
@@ -179,70 +195,176 @@ def main(view_table: bool = False):
             "dims_geo": {"x": "longitude", "y": "latitude"},
             "vars_geo": {"x": "longitude", "y": "latitude"}
         },
-        time_signature=None, time_direction=None, logger=logging_handle,
-        message=False, tag='geographical info terrain'
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo grid terrain'
+    )
+
+    geo_raster_mbianco = DataLocal(
+        path=alg_cfg_application['static_data']['raster_monte_bianco']['path'],
+        file_name=alg_cfg_application['static_data']['raster_monte_bianco']['file_name'],
+        data_role='auxiliary',
+        file_type='grid', file_format='tiff', file_mode='local',
+        file_variable='monte_bianco', file_io='input', file_workflow='GEO',
+        variable_template={
+            "dims_geo": {"x": "longitude", "y": "latitude"},
+            "vars_geo": {"x": "longitude", "y": "latitude"}
+        },
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo grid m_bianco'
+    )
+
+    geo_raster_mparadiso = DataLocal(
+        path=alg_cfg_application['static_data']['raster_monte_paradiso']['path'],
+        file_name=alg_cfg_application['static_data']['raster_monte_paradiso']['file_name'],
+        data_role='auxiliary',
+        file_type='grid', file_format='tiff', file_mode='local',
+        file_variable='monte_paradiso', file_io='input', file_workflow='GEO',
+        variable_template={
+            "dims_geo": {"x": "longitude", "y": "latitude"},
+            "vars_geo": {"x": "longitude", "y": "latitude"}
+        },
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo grid m_paradiso'
+    )
+
+    geo_raster_inverse_c = DataLocal(
+        path=alg_cfg_application['static_data']['raster_inverse_combin']['path'],
+        file_name=alg_cfg_application['static_data']['raster_inverse_combin']['file_name'],
+        data_role='auxiliary',
+        file_type='grid', file_format='tiff', file_mode='local',
+        file_variable='inverse_combin', file_io='input', file_workflow='GEO',
+        variable_template={
+            "dims_geo": {"x": "longitude", "y": "latitude"},
+            "vars_geo": {"x": "longitude", "y": "latitude"}
+        },
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo grid inverse combin'
+    )
+
+    geo_raster_forest = DataLocal(
+        path=alg_cfg_application['static_data']['raster_forest']['path'],
+        file_name=alg_cfg_application['static_data']['raster_forest']['file_name'],
+        data_role='auxiliary',
+        file_type='grid', file_format='tiff', file_mode='local',
+        file_variable='forest', file_io='input', file_workflow='GEO',
+        variable_template={
+            "dims_geo": {"x": "longitude", "y": "latitude"},
+            "vars_geo": {"x": "longitude", "y": "latitude"}
+        },
+        time_signature=None, time_direction=None,
+        logger=logging_handle, message=False, tag='geo grid forest'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
     ## DYNAMIC DATASETS MANAGEMENT
-    # source data points handler
-    source_data_points = DataLocal(
+    # source data hs handler
+    source_data_hs = DataLocal(
         path=alg_cfg_application['dynamic_data_src']['ground']['path'],
         file_name=alg_cfg_application['dynamic_data_src']['ground']['file_name'],
         data_layout='points', data_mandatory=False, data_role='data',
         file_deps=None,
         file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='RAIN_POINTS', file_workflow='RAIN_WORKFLOW', file_io='input',
-        file_args={
-            'delimiter': '\\s+', 'time_format': '%Y-%m-%d %H:%M',
-            'header': False, 'nodata': -9999,
-            'columns': {'lon': 0,'lat': 1, 'value': 2},
-            },
+        file_variable='SNOW_HEIGHT', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='input',
+        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
         variable_template={
-            "dims_data": {"lon": "lon", "lat": "lat", "value": "data"},
-            "vars_data": {"rain": "rain"}
+            "dims_data": {"x": "data", "y": "points"},
+            "vars_data": {"HS": "ground_snow_height"}
         },
-        time_signature='step',
+        time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='current',
-        logger=logging_handle, message=False, tag='source points rain'
+        logger=logging_handle, message=False, tag='source points snow height'
     )
 
     # source data sca handler
-    source_data_grid = DataLocal(
-        path=alg_cfg_application['dynamic_data_src']['srt']['path'],
-        file_name=alg_cfg_application['dynamic_data_src']['srt']['file_name'],
+    source_data_sca = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['viirs_snow_cover_area']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['viirs_snow_cover_area']['file_name'],
         data_layout='grid', data_mandatory=False, data_role='data',
         file_deps=None,
         file_type='grid_2d', file_format='tif', file_mode='local',
-        file_variable='SRT', file_workflow='RAIN_WORKFLOW', file_io='input',
+        file_variable='SNOW_COVER_AREA', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='input',
         file_args=None,
         variable_template={
-            "dims_data": {"longitude": "lon", "latitude": "lat"},
-            "vars_data": {"SRT": "srt"}
+            "dims_data": {"longitude": "longitude", "latitude": "latitude"},
+            "vars_data": {"SCA": "snow_cover_area"}
         },
-        time_signature='step',
+        time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
         time_freq='h', time_direction='current',
-        logger=logging_handle, message=False, tag='source grid srt'
+        logger=logging_handle, message=False, tag='source grid snow cover area'
+    )
+
+    source_data_cp = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['viirs_cloud_persistence']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['viirs_cloud_persistence']['file_name'],
+        data_layout='grid', data_mandatory=False, data_role='data',
+        file_deps=None,
+        file_type='grid_2d', file_format='tif', file_mode='local',
+        file_variable='CLOUD_PERSISTENCE', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='input',
+        file_args=None,
+        variable_template={
+            "dims_data": {"longitude": "longitude", "latitude": "latitude"},
+            "vars_data": {"CP": "cloud_persistence"}
+        },
+        time_signature='period',
+        time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
+        time_freq='h', time_direction='current',
+        logger=logging_handle, message=False, tag='source grid cloud persistence'
+    )
+
+    # source data sca handler
+    source_data_s3m = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['s3m']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['s3m']['file_name'],
+        data_layout='grid', data_mandatory=False, data_role='data',
+        file_deps=None,
+        file_type='grid_2d', file_format='tif', file_mode='local',
+        file_variable='S3M_HS', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='input',
+        file_args={'delimiter': ',', 'time_format': '%Y-%m-%d %H:%M'},
+        variable_template={
+            "dims_data": {"longitude": "longitude", "latitude": "latitude"},
+            "vars_data": {"SnowHeight": "s3m_snow_height"}
+        },
+        time_signature='period',
+        time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
+        time_freq='h', time_direction='forward',
+        logger=logging_handle, message=False, tag='source grid snow height'
     )
 
     # destination grid data handler
-    destination_grid_rain = DataLocal(
+    destination_grid_sca = DataLocal(
         path=alg_cfg_application['dynamic_data_dst']['path'],
         file_name=alg_cfg_application['dynamic_data_dst']['file_name'],
         data_layout='grid', data_role='data',
-        file_type='default', file_format='geotiff', file_mode='local',
-        file_variable='RAIN_GRID', file_workflow='RAIN_WORKFLOW', file_io='output',
+        file_type='default', file_format='netcdf', file_mode='local',
+        file_variable='SNOW_COVER_AREA', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='output',
         variable_template={
-            "dims_data": {"lon": "longitude", "lat": "latitude"},
+            "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
             "coord_data": {"longitude": "longitude", "latitude": "latitude"},
-            "vars_data": {"rain": "RAIN_GRISO"}
+            "vars_data": {"sca": "SNOW_COVER_AREA"}
         },
         time_signature='end', time_reference=alg_reference_time,
         time_period=1, time_format='%Y%m%d%H%M', time_direction='current',
-        logger=logging_handle, message=False, tag='destination grid rain'
+        logger=logging_handle, message=False, tag='destination snow cover area'
+    )
+
+    # destination grid data handler
+    destination_grid_snow_height = DataLocal(
+        path=alg_cfg_application['dynamic_data_dst']['path'],
+        file_name=alg_cfg_application['dynamic_data_dst']['file_name'],
+        data_layout='grid', data_role='data',
+        file_type='default', file_format='netcdf', file_mode='local',
+        file_variable='SNOW_HEIGHT', file_workflow='SNOW_HEIGHT_WORKFLOW', file_io='output',
+        variable_template={
+            "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
+            "coord_data": {"longitude": "longitude", "latitude": "latitude"},
+            "vars_data": {"snow_height": "SNOW_HEIGHT"}
+        },
+        time_signature='end', time_reference=alg_reference_time,
+        time_period=1, time_format='%Y%m%d%H%M', time_direction='current',
+        logger=logging_handle, message=False, tag='destination snow height'
     )
     # ------------------------------------------------------------------------------------------------------------------
 
@@ -251,14 +373,24 @@ def main(view_table: bool = False):
     # orchestrator settings
     orc_process = Orchestrator.configure(
         data_package_in={
-            'points_rain': source_data_points,
-            'srt': source_data_grid
+            'ground_hs': source_data_hs,
+            'sca': source_data_sca,
+            'cp': source_data_cp,
+            's3m_hs': source_data_s3m,
         },
-        data_package_out={'grid_rain': destination_grid_rain},
-        data_ref=None,
+        data_package_out={
+            'grid_snow_cover_area': destination_grid_sca,
+            'grid_snow_height': destination_grid_snow_height},
+        data_ref={
+            'dem': geo_raster_terrain,
+            'm_bianco': geo_raster_mbianco,
+            'm_paradiso': geo_raster_mparadiso,
+            'inv_combin': geo_raster_inverse_c,
+            'forest': geo_raster_forest,
+        },
         priority=None,
         configuration=alg_cfg_workflow,
-        tag_orchestrator='points_to_grid_rain', tag_logger='OrchestratorPoints',
+        tag_orchestrator='points_to_grid_hs', tag_logger='OrchestratorPoints',
         logger=logging_handle
     )
     # orchestrator exec

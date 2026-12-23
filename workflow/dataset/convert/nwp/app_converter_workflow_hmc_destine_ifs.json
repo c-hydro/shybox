@@ -158,7 +158,7 @@
     },
     "process_list": {
       "AIR_T_WORKFLOW": [
-        {"function": "exec_interpolate_data",
+        {"function": "exec_interpolate_data_generic",
           "datasets": {"data": "air_temperature"},
           "results": {"data": "air_temperature"},
           "method": "nn", "max_distance": 25000, "neighbours": 7, "fill_value": null
@@ -175,7 +175,7 @@
       ],
 
       "RAIN_WORKFLOW": [
-        {"function": "exec_interpolate_data",
+        {"function": "exec_interpolate_data_generic",
           "datasets": {"data": "rain"},
           "results": {"data": "rain"},
           "method": "nn", "max_distance": 25000, "neighbours": 7, "fill_value": null
@@ -198,7 +198,7 @@
           "results": {"data": "wind_speed"},
           "ref_value": -9999, "mask_no_data": null
         },
-        {"function": "exec_interpolate_data",
+        {"function": "exec_interpolate_data_generic",
           "datasets": {"data": "wind_speed"},
           "results": {"data": "wind_speed"},
           "method": "nn", "max_distance": 22000, "neighbours": 7, "fill_value": null
@@ -217,7 +217,7 @@
           "results": {"data": "relative_humidity"},
           "ref_value": -9999, "mask_no_data": null
         },
-        {"function": "exec_interpolate_data",
+        {"function": "exec_interpolate_data_generic",
           "datasets": {"data": "relative_humidity"},
           "results": {"data": "relative_humidity"},
           "method": "nn", "max_distance": 22000, "neighbours": 7, "fill_value": null
@@ -236,7 +236,7 @@
           "results": {"data": "incoming_radiation"},
           "ref_value": -9999, "mask_no_data": null
         },
-        {"function": "exec_interpolate_data",
+        {"function": "exec_interpolate_data_generic",
           "datasets": {"data": "incoming_radiation"},
           "results": {"data": "incoming_radiation"},
           "method": "nn", "max_distance": 22000, "neighbours": 7, "fill_value": null

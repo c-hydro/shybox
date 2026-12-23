@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """
-SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - AIR TEMPERATURE
+SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - INCOMING RADIATION
 
 __date__ = '20261008
 __version__ = '1.1.0'
@@ -10,17 +10,25 @@ __author__ =
 __library__ = 'shybox'
 
 General command line:
-python app_converter_workflow_obs_point2grid_airt_main.py -settings_file app_converter_workflow_obs_point2grid_airt.json -time "YYYY-MM-DD HH:MM"
+python app_converter_workflow_obs_point2grid_incoming_radiation_main.py -settings_file app_converter_workflow_obs_point2grid_incoming_radiation.json -time "YYYY-MM-DD HH:MM"
 
-Example environment:
-export DOMAIN_NAME="<case>"
-export PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo"
-export PATH_SRC="$PWD/cases/${DOMAIN_NAME}/input"
-export PATH_DST="$PWD/run/${DOMAIN_NAME}/maps"
-export PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp"
-export PATH_LOG="$PWD/run/${DOMAIN_NAME}/log"
-export TIME_RUN="2026-11-29 13:00" TIME_PERIOD=1
-export TIME_START="2026-11-29 13:00" TIME_END="2026-11-29 13:00"
+Examples of environment variables declarations:
+TIME_RUN="2026-07-14 01:34";
+TIME_PERIOD=10;
+
+TIME_START='2026-07-13 22:00';
+TIME_END='2026-07-14 01:00';
+
+DOMAIN_NAME='<case>';
+PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo/";
+PATH_SRC="$PWD/cases/${DOMAIN_NAME}/data/weather_stations";
+PATH_DST="$PWD/run/${DOMAIN_NAME}/maps/";
+PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp/";
+PATH_LOG="$PWD/run/${DOMAIN_NAME}/log/";
+
+# Set env variables to use proj 8.0.0 or proj 6.0.0
+PROJ_DATA=$CONDA_PREFIX/share/proj;
+PROJ_LIB=
 
 Version(s):
 20261008 (1.1.0) --> Update code to the new orchestrator methods and structure
@@ -40,7 +48,8 @@ from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
-from shybox.processing_points_toolkit.points_adapter import exec_interpolate_points_air_temperature, exec_mask_grid, exec_set_null
+from shybox.processing_points_toolkit.lib_proc_interpolate_generic import exec_mask_grid, exec_set_null
+from shybox.processing_points_toolkit.points_to_grid_adapter import exec_interpolate_points_incoming_radiation
 
 from shybox.orchestrator_toolkit.orchestrator_handler_config import OrchestratorConfig as Orchestrator
 from shybox.dataset_toolkit.dataset_handler_local import DataLocal
@@ -124,7 +133,7 @@ def main(view_table: bool = False):
 
     # define logging instance
     logging_handle = LoggingManager(
-        name="shybox_algorithm_converter_hmc_points2grid_air_temperature",
+        name="shybox_algorithm_converter_hmc_points2grid_incoming_radiation",
         level=logging.INFO, use_arrows=True, arrow_dynamic=True, arrow_tag="algorithm",
         set_as_current=True)
     # ------------------------------------------------------------------------------------------------------------------
@@ -188,7 +197,7 @@ def main(view_table: bool = False):
     registry_ws = DataLocal(
         path=alg_cfg_application['static_data']['registry_weather_stations']['path'],
         file_name=alg_cfg_application['static_data']['registry_weather_stations']['file_name'],
-        data_layout='points', data_role='auxiliary',
+        data_layout='points', data_mandatory=False, data_role='auxiliary',
         file_type='points_registry', file_format='ascii', file_mode='local', file_workflow='GEO',
         file_args={
             'sep':',', 'col_reference': 'tag',
@@ -214,7 +223,7 @@ def main(view_table: bool = False):
         data_layout='points', data_mandatory=False, data_role='data',
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='AIR_T_DATA_C', file_workflow='AIR_T_WORKFLOW', file_io='input',
+        file_variable='IN_RAD_DATA_C', file_workflow='IN_RAD_WORKFLOW', file_io='input',
         file_args={
             'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
             'columns': {
@@ -226,7 +235,7 @@ def main(view_table: bool = False):
         },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
-            "vars_data": {"AIR_T_CODE": "air_temperature_code"}
+            "vars_data": {"IN_RAD_CODE": "incoming_radiation_code"}
         },
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
@@ -241,7 +250,7 @@ def main(view_table: bool = False):
         data_layout='points', data_mandatory=False, data_role='data',
         file_deps={'registry': registry_ws},
         file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='AIR_T_DATA_V', file_workflow='AIR_T_WORKFLOW', file_io='input',
+        file_variable='IN_RAD_DATA_V', file_workflow='IN_RAD_WORKFLOW', file_io='input',
         file_args={
             'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
             'columns': {
@@ -253,7 +262,7 @@ def main(view_table: bool = False):
         },
         variable_template={
             "dims_data": {"x": "data", "y": "weather_stations"},
-            "vars_data": {"AIR_T_VALUE": "air_temperature_value"}
+            "vars_data": {"IN_RAD_VALUE": "incoming_radiation_value"}
         },
         time_signature='period',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
@@ -267,12 +276,12 @@ def main(view_table: bool = False):
         file_name=alg_cfg_application['dynamic_data_dst']['file_name'],
         data_layout='grid', data_role='data',
         file_type='grid_2d', file_format='tiff', file_mode='local',
-        file_variable='AIR_T_GRID', file_workflow='AIR_T_WORKFLOW', file_io='output',
+        file_variable='IN_RAD_GRID', file_workflow='IN_RAD_WORKFLOW', file_io='output',
         variable_template={
             "dims_data": {"longitude": "longitude", "latitude": "latitude", "time": "time"},
             "coord_data": {"longitude": "longitude", "latitude": "latitude"},
             "vars_data": {
-                "air_temperature": "air_t"
+                "incoming_radiation": "in_rad"
             }
         },
         time_signature='end', time_reference=alg_reference_time,
@@ -286,14 +295,14 @@ def main(view_table: bool = False):
     # orchestrator settings
     orc_process = Orchestrator.configure(
         data_package_in={
-            'AIR_T_DATA_V': source_point_data,
-            'AIR_T_DATA_C': source_point_code
+            'IN_RAD_DATA_V': source_point_data,
+            'IN_RAD_DATA_C': source_point_code
         },
-        data_package_out={'AIR_T_GRID': destination_grid_obj},
+        data_package_out={'IN_RAD_GRID': destination_grid_obj},
         data_ref={'terrain': geo_grid},
-        priority=['AIR_T_WORKFLOW'],
+        priority=['IN_RAD_WORKFLOW'],
         configuration=alg_cfg_workflow,
-        tag_orchestrator='points_to_grid_air_temperature', tag_logger='OrchestratorPoints',
+        tag_orchestrator='points_to_grid_incoming_radiation', tag_logger='OrchestratorPoints',
         logger=logging_handle
     )
     # orchestrator exec

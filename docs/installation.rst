@@ -72,3 +72,36 @@ Documentation environment
 Documentation has its own small dependency file. It does not require the
 scientific environment or model executables. See :doc:`development` for the
 build command and :doc:`publishing` for Read the Docs setup.
+
+
+.. _external-toolkit-setup:
+
+External toolkits for rainfall workflows
+----------------------------------------
+
+For a new checkout with both toolkits, replace the plain clone above with
+
+.. code-block:: bash
+
+   git clone --recurse-submodules https://github.com/c-hydro/shybox.git
+   cd shybox
+
+For an existing Git checkout, run the following after switching releases.
+
+.. code-block:: bash
+
+   git submodule update --init --recursive
+
+Alternatively, fetch both during base environment setup with
+``SHYBOX_WITH_EXTERNAL=1 bash setup_shybox_base.sh``. The default setup
+leaves submodules alone. Git checks out the pinned sources in
+``shybox/external_toolkit/prism`` for GRISO rainfall interpolation and
+``shybox/external_toolkit/rfarm`` for rainfall disaggregation. Keep the
+SHYBOX environment active for their scientific dependencies. Check the
+revisions with ``git submodule status``. An initial minus sign indicates
+a missing checkout.
+
+A source ZIP or a plain pip installation does not initialize submodules.
+Use a recursive Git clone for the complete source layout. If you already
+have independent clones in those directories, keep your local changes
+and use a fresh checkout for the release.

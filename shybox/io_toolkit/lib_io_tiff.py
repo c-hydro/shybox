@@ -18,10 +18,13 @@ import rasterio
 
 from shybox.default.lib_default_geo import crs_epsg
 from shybox.io_toolkit.lib_io_utils import make_file_path
+from shybox.geo_toolkit.lib_geo_coords import transform_from_coordinates, crs_from_coordinates
 
 # common decorators
 from shybox import with_logger, deprecated
 # ----------------------------------------------------------------------------------------------------------------------
+
+_NODATA_UNSET = object()
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -155,7 +158,7 @@ def write_tiff_base(
         path, data, attrs=None,
         transform=None, crs=None,
         name='NA',
-        dtype="float32", nodata=-9999.0, compress="deflate"):
+        dtype="float32", nodata=_NODATA_UNSET, compress="deflate"):
 
     # info start
     logger_stream.info_up(f"Write file {path} ... ")
@@ -171,6 +174,10 @@ def write_tiff_base(
     # Read georeferencing from the input DataArray when the caller omits it.
     data_attrs = data.attrs if isinstance(data, xr.DataArray) else {}
     attrs = {**data_attrs, **(attrs or {})}
+    if nodata is _NODATA_UNSET:
+        nodata = attrs.get('nodata')
+        if nodata is None:
+            nodata = -9999.0
 
     # define transform (check different modes)
     if transform is None:
@@ -178,7 +185,7 @@ def write_tiff_base(
     if transform is None and isinstance(data, xr.DataArray):
         transform = data_attrs.get('transform')
         if transform is None:
-            transform = _transform_from_coordinates(data)
+            transform = transform_from_coordinates(data)
 
     # define crs (check different modes)
     if crs is None:
@@ -186,7 +193,7 @@ def write_tiff_base(
         if crs is None:
             crs = data_attrs.get('crs')
     if crs is None and isinstance(data, xr.DataArray):
-        crs = _crs_from_coordinates(data)
+        crs = crs_from_coordinates(data)
 
     # check transform
     if transform is None:
@@ -229,55 +236,4 @@ def write_tiff_base(
 
     return str(file_path)
 
-# helper method if transform is not declared
-def _transform_from_coordinates(data: xr.DataArray):
-    """Derive an affine from the centers of a regular row/column grid."""
-    y_dim, x_dim = data.dims
-    axes = []
-    for dimension, names in ((x_dim, ('longitude', 'lon', 'x')), (y_dim, ('latitude', 'lat', 'y'))):
-        candidates = [data.coords[name] for name in names if name in data.coords and data.coords[name].ndim == 1]
-        if not candidates and dimension in data.coords:
-            candidates = [data.coords[dimension]]
-        coord = next((candidate for candidate in candidates if candidate.dims == (dimension,)), None)
-        if coord is None or coord.size < 2 or not np.issubdtype(coord.dtype, np.number):
-            return None
-
-        samples = coord.to_numpy()
-        centers = samples.astype(float)
-        if not np.isfinite(centers).all():
-            return None
-        spacing = np.diff(centers)
-        step = (centers[-1] - centers[0]) / (centers.size - 1)
-        precision = np.spacing(np.max(np.abs(samples))) if samples.dtype.kind == 'f' else 0
-        if step == 0 or np.any(spacing * step <= 0) or not np.allclose(spacing, step, rtol=1e-5, atol=precision):
-            return None
-        axes.append((step, centers[0] - step / 2))
-
-    (dx, x_origin), (dy, y_origin) = axes
-    return rasterio.Affine(dx, 0, x_origin, 0, dy, y_origin)
-
-# helper method if crs is not declared
-def _crs_from_coordinates(data: xr.DataArray):
-    """Read coordinate CRS metadata or use the SHYBOX default for lon/lat grids."""
-    mapping_name = data.encoding.get('grid_mapping') or data.attrs.get('grid_mapping') or 'spatial_ref'
-    if mapping_name in data.coords:
-        mapping = data.coords[mapping_name].attrs
-        wkt = mapping.get('spatial_ref') or mapping.get('crs_wkt')
-        if wkt:
-            return wkt
-        if 'grid_mapping_name' in mapping:
-            from pyproj import CRS
-
-            return CRS.from_cf(mapping).to_wkt()
-
-    y_dim, x_dim = data.dims
-    for dimension, names, bounds in (
-            (x_dim, ('longitude', 'lon'), (-180, 360)), (y_dim, ('latitude', 'lat'), (-90, 90))):
-        coord = next((value for name, value in data.coords.items() if value.dims == (dimension,)
-                      and (name in names or value.attrs.get('standard_name') == names[0])), None)
-        if coord is None or coord.size == 0 or not np.issubdtype(coord.dtype, np.number):
-            return None
-        if not ((coord.values >= bounds[0]) & (coord.values <= bounds[1])).all():
-            return None
-    return crs_epsg
 # ----------------------------------------------------------------------------------------------------------------------

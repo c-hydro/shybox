@@ -128,6 +128,7 @@
               "data": "air_temperature_value",
               "code": "air_temperature_code"},
             "results": {"data": "air_temperature"},
+            "debug_results": false,
             "fill_value": -9999, "no_data_value": -9999
           },
           {

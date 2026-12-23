@@ -3,17 +3,86 @@ Library Features:
 
 Name:          lib_geo_coords
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20260818'
-Version:       '1.1.0'
+Date:          '20261131'
+Version:       '1.2.0'
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
+from __future__ import annotations
+
+import os
 import numpy as np
 import xarray as xr
+import rasterio
 
-from shybox.logging_toolkit.lib_logging_utils import with_logger
+from shybox.default.lib_default_geo import crs_epsg
+
+# common decorators
+from shybox import with_logger, deprecated
+
+# default
+_NODATA_UNSET = object()
 # ----------------------------------------------------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------------------------------------------------
+# helper method if transform is not declared
+@with_logger(var_name="logger_stream")
+def transform_from_coordinates(data: xr.DataArray):
+
+    y_dim, x_dim = data.dims
+    axes = []
+    for dimension, names in ((x_dim, ('longitude', 'lon', 'x')), (y_dim, ('latitude', 'lat', 'y'))):
+        candidates = [data.coords[name] for name in names if name in data.coords and data.coords[name].ndim == 1]
+        if not candidates and dimension in data.coords:
+            candidates = [data.coords[dimension]]
+        coord = next((candidate for candidate in candidates if candidate.dims == (dimension,)), None)
+        if coord is None or coord.size < 2 or not np.issubdtype(coord.dtype, np.number):
+            return None
+
+        samples = coord.to_numpy()
+        centers = samples.astype(float)
+        if not np.isfinite(centers).all():
+            return None
+        spacing = np.diff(centers)
+        step = (centers[-1] - centers[0]) / (centers.size - 1)
+        precision = np.spacing(np.max(np.abs(samples))) if samples.dtype.kind == 'f' else 0
+        if step == 0 or np.any(spacing * step <= 0) or not np.allclose(spacing, step, rtol=1e-5, atol=precision):
+            return None
+        axes.append((step, centers[0] - step / 2))
+
+    (dx, x_origin), (dy, y_origin) = axes
+    return rasterio.Affine(dx, 0, x_origin, 0, dy, y_origin)
+# ----------------------------------------------------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------------------------------------------------
+# helper method if crs is not declared
+@with_logger(var_name="logger_stream")
+def crs_from_coordinates(data: xr.DataArray):
+
+    mapping_name = data.encoding.get('grid_mapping') or data.attrs.get('grid_mapping') or 'spatial_ref'
+    if mapping_name in data.coords:
+        mapping = data.coords[mapping_name].attrs
+        wkt = mapping.get('spatial_ref') or mapping.get('crs_wkt')
+        if wkt:
+            return wkt
+        if 'grid_mapping_name' in mapping:
+            from pyproj import CRS
+
+            return CRS.from_cf(mapping).to_wkt()
+
+    y_dim, x_dim = data.dims
+    for dimension, names, bounds in (
+            (x_dim, ('longitude', 'lon'), (-180, 360)), (y_dim, ('latitude', 'lat'), (-90, 90))):
+        coord = next((value for name, value in data.coords.items() if value.dims == (dimension,)
+                      and (name in names or value.attrs.get('standard_name') == names[0])), None)
+        if coord is None or coord.size == 0 or not np.issubdtype(coord.dtype, np.number):
+            return None
+        if not ((coord.values >= bounds[0]) & (coord.values <= bounds[1])).all():
+            return None
+    return crs_epsg
+# ----------------------------------------------------------------------------------------------------------------------
+
 
 # ----------------------------------------------------------------------------------------------------------------------
 # method to create rasterio-style grid from lower-left corner

@@ -10,12 +10,12 @@ Choose a driver
 ---------------
 
 Select a Python driver and its matching JSON example from ``workflow/``.
-For example, the IFS conversion pair is:
+For example, install :ref:`external-toolkit-setup` and use the rain conversion pair:
 
 .. code-block:: text
 
-   workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.py
-   workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.json
+   workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain_main.py
+   workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain.json
 
 Copy the settings to an experiment directory so that you can track changes
 without editing the reference example:
@@ -23,8 +23,8 @@ without editing the reference example:
 .. code-block:: bash
 
    mkdir -p exec/my_experiment
-   cp workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.json \
-      exec/my_experiment/converter_ifs.json
+   cp workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain.json \
+      exec/my_experiment/converter_rain.json
 
 Set paths and times
 -------------------
@@ -36,15 +36,19 @@ such as the following, replacing all paths and dates with your own inputs:
 
    export DOMAIN_NAME="my_domain"
    export PATH_GEO="/path/to/geographic/reference"
-   export PATH_SRC="/path/to/input/ifs"
+   export PATH_SRC="/path/to/input/weather_stations"
    export PATH_DST="/path/to/output"
    export PATH_LOG="/path/to/logs"
    export PATH_TMP="/path/to/scratch"
    export TIME_START="2025-11-17 00:00"
    export TIME_END="2025-11-17 00:00"
-   export TIME_PERIOD="24"
+   export TIME_PERIOD="1"
+   export TIME_RUN="$TIME_START"
+   export PATH_APP="$PWD"
 
-Check the terrain filename, GRIB variable names, units, source timestamps and
+Place the DEM at ``$PATH_GEO/land/my_domain.dem.txt`` and the station CSV at
+``$PATH_SRC/2025/11/17/weather_stations_rain_202511170000.csv``.
+Check the station coordinates, rainfall units, source timestamps and
 output templates in the JSON. Different drivers may require different settings.
 
 Run the workflow
@@ -54,8 +58,8 @@ With the scientific environment active and the repository on ``PYTHONPATH``:
 
 .. code-block:: bash
 
-   python workflow/dataset/convert/app_converter_workflow_hmc_destine_ifs.py \
-      -settings_file "$PWD/exec/my_experiment/converter_ifs.json"
+   python workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain_main.py \
+      -settings_file "$PWD/exec/my_experiment/converter_rain.json"
 
 This is a command template, not a bundled runnable demonstration. Some drivers
 also accept ``-time``; verify that the selected driver's implementation uses it

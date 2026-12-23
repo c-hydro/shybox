@@ -76,9 +76,10 @@ Processing and orchestration
      - ``lib_proc_merge``, ``lib_proc_interpolate``,
        ``lib_proc_compute_*``
    * - ``processing_points_toolkit``
-     - Interpolate station rainfall, air temperature and snow height; join points
-       to section time series and apply grid masks.
-     - ``points_adapter`` and ``lib_proc_interpolate_*``
+     - Map station rain, temperature, snow height, humidity, wind and radiation
+       to grids or join station values to section time series.
+     - ``points_to_grid_adapter``, ``points_to_timeseries_adapter``
+       and ``lib_proc_interpolate_*``
    * - ``processing_ts_toolkit``
      - Join time series by registry and average grid data over masks.
      - ``ts_mask_adapter``, ``join_time_series_deterministic``, ``join_time_series_probabilistic``

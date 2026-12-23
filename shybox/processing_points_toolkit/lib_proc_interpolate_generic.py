@@ -6,16 +6,24 @@ Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
 Date:          '20260928'
 Version:       '1.1.0'
 """
+
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
+from __future__ import annotations
+from collections.abc import Mapping
+
 import numpy as np
-import numpy as np
+import pandas as pd
+import xarray as xr
 
 from pyresample import geometry
 from pyresample import kd_tree
+from rasterio.crs import CRS
+from rasterio.transform import guard_transform
 
-from shybox.io_toolkit.lib_io_utils import create_darray
+from shybox.geo_toolkit.lib_geo_coords import crs_from_coordinates, transform_from_coordinates
 from shybox.logging_toolkit.lib_logging_utils import with_logger
+from shybox.orchestrator_toolkit.lib_orchestrator_utils_processes import as_process
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -179,4 +187,136 @@ def interpolate_points2grid_base(
     grid_values = grid_values.reshape(grid_lons.shape)
 
     return grid_values
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def filter_station_values(data: pd.DataFrame, value_column: str, *, no_data_value: float | None = None,
+                          minimum: float | None = None, maximum: float | None = None) -> pd.DataFrame:
+    """Keep finite station observations within the configured value bounds."""
+    values = pd.to_numeric(data[value_column], errors='coerce')
+    valid = np.isfinite(values)
+    if no_data_value is not None:
+        valid &= values.ne(no_data_value)
+    if minimum is not None:
+        valid &= values.ge(minimum)
+    if maximum is not None:
+        valid &= values.le(maximum)
+
+    filtered = data.loc[valid].copy()
+    filtered[value_column] = values.loc[valid]
+    return filtered
+
+
+def interpolate_station_values(
+        data: pd.DataFrame, terrain: xr.DataArray, *, variable_name: str, units: str,
+        minimum: float | None = None, maximum: float | None = None, value_column: str = 'value',
+        longitude_column: str = 'longitude', latitude_column: str = 'latitude',
+        longitude_coord: str = 'longitude', latitude_coord: str = 'latitude',
+        no_data_value: float = -9999.0, fill_value: float | None = None,
+        method: str = 'idw', **interpolation_options) -> xr.DataArray:
+    """Interpolate one hour of station values to a terrain grid and apply its mask."""
+    points = filter_station_values(data, value_column, no_data_value=no_data_value, minimum=minimum, maximum=maximum)
+    longitude = terrain[longitude_coord]
+    latitude = terrain[latitude_coord]
+    if terrain.ndim != 2 or longitude.ndim != 1 or latitude.ndim != 1 or longitude.dims == latitude.dims:
+        raise ValueError('Terrain must have separate one-dimensional longitude and latitude axes.')
+    terrain = terrain.transpose(latitude.dims[0], longitude.dims[0])
+    grid_lons, grid_lats = np.meshgrid(longitude.values, latitude.values)
+    fill_value = no_data_value if fill_value is None else fill_value
+
+    values = interpolate_points2grid_base(
+        points[value_column].to_numpy(dtype=float),
+        pd.to_numeric(points[longitude_column], errors='coerce').to_numpy(dtype=float, na_value=np.nan),
+        pd.to_numeric(points[latitude_column], errors='coerce').to_numpy(dtype=float, na_value=np.nan),
+        grid_lons, grid_lats, method=method, fill_value=fill_value, **interpolation_options,
+    )
+    attrs = {name: terrain.attrs[name] for name in ('crs', 'transform') if name in terrain.attrs}
+    grid = xr.DataArray(values, dims=terrain.dims, coords=terrain.coords, name=variable_name,
+                        attrs={**attrs, 'units': units, 'nodata': fill_value})
+    return mask_grid(grid, terrain, fill_value=fill_value)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# helper to find the no_data in the grid
+def _grid_nodata(data: xr.DataArray):
+    for metadata, key in ((data.attrs, 'nodata'), (data.attrs, '_FillValue'), (data.encoding, '_FillValue')):
+        value = metadata.get(key)
+        if value is not None:
+            return value
+    return None
+
+# method to mask grid
+@as_process(input_type='tiff', output_type='tiff')
+def exec_mask_grid(data_raw, ref=None, terrain=None, *, fill_value=np.nan, no_data_value=-9999, ref_value=None, **kwargs):
+    """Mask cells where an aligned reference is missing or a boolean mask is false."""
+    if data_raw is None:
+        return None
+
+    reference = terrain if ref is None else ref
+    if isinstance(reference, Mapping):
+        reference = reference.get('terrain')
+    return mask_grid(data_raw, reference, fill_value=fill_value, no_data_value=no_data_value, ref_value=ref_value)
+
+
+def mask_grid(data: xr.DataArray, reference: xr.DataArray, *, fill_value=np.nan,
+              no_data_value=-9999, ref_value=None) -> xr.DataArray:
+    """Apply a reference grid mask to a data array with matching coordinates."""
+    if not isinstance(reference, xr.DataArray):
+        raise TypeError('Grid masking requires a reference DataArray in ref or terrain.')
+    if not set(reference.dims).issubset(data.dims):
+        raise ValueError('Reference grid dimensions must match the data grid.')
+
+    data, reference = xr.align(data, reference, join='exact', copy=False)
+    if np.issubdtype(reference.dtype, np.bool_):
+        return data.where(reference, fill_value)
+
+    valid = np.isfinite(reference)
+    for marker in (_grid_nodata(reference), no_data_value, ref_value):
+        if marker is not None:
+            valid &= reference != marker
+    return data.where(valid, fill_value)
+
+# method to set null value
+@as_process(input_type='tiff', output_type='tiff')
+def exec_set_null(data_raw, ref=None, *, no_data_value=-9999, fill_value=None, **kwargs):
+    """Replace missing cells with the requested marker and record it as nodata."""
+    if data_raw is None:
+        return None
+
+    target = no_data_value if fill_value is None else fill_value
+    if target is None:
+        target = np.nan
+    valid = np.isfinite(data_raw)
+    for marker in (_grid_nodata(data_raw), no_data_value):
+        if marker is not None:
+            valid &= data_raw != marker
+
+    result = data_raw.where(valid, target).assign_attrs(nodata=target)
+    if '_FillValue' in result.attrs:
+        result.attrs['_FillValue'] = target
+    if '_FillValue' in result.encoding:
+        result.encoding = {**result.encoding, '_FillValue': target}
+    return result
+
+# set geographical transform
+def set_transform(data: xr.DataArray, transform=None) -> xr.DataArray:
+    """Attach an affine transform, deriving it from pixel centers if needed."""
+    if transform is None:
+        transform = data.attrs.get('transform')
+    if transform is None:
+        transform = transform_from_coordinates(data)
+    if transform is None:
+        raise ValueError('Supply a transform or a DataArray with regular spatial coordinates.')
+    return data.assign_attrs(transform=guard_transform(transform))
+
+# set geographical crs
+def set_crs(data: xr.DataArray, crs=None) -> xr.DataArray:
+    """Attach a CRS supplied by the caller or resolved from the array metadata."""
+    if crs is None:
+        crs = data.attrs.get('crs')
+    if crs is None:
+        crs = crs_from_coordinates(data)
+    if crs is None:
+        raise ValueError('Supply a CRS or a DataArray with CRS metadata.')
+    return data.assign_attrs(crs=CRS.from_user_input(crs))
 # ----------------------------------------------------------------------------------------------------------------------
