@@ -100,6 +100,33 @@ also define station metadata, interpolation limits and the target reference
 grid. Do not reuse one domain's paths for another domain without checking its
 registry and geometry.
 
+Point-to-grid conversion reports
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The wind speed, relative humidity, incoming radiation, air temperature, rain
+and snow height converters use the top-level ``monitoring.report`` section.
+Set ``PATH_REPORT`` independently of ``PATH_DST``. Each run writes one JSON file
+per variable under ``$PATH_REPORT/$DOMAIN_NAME/<variable>/``. For example,
+the wind speed report for 06:00 local time on 29 November 2026 is
+``report_obs2map_wind_speed_202611290600.json``.
+
+The filename template is ``report_obs2map_<variable>_{file_time_report}.json``.
+The variable names are ``wind_speed``, ``relative_humidity``, ``incoming_radiation``,
+``air_temperature``, ``rain`` and ``snow_height``. The converter formats the
+local run hour with ``%Y%m%d%H00`` and stores the same instant in UTC in
+``run_time``. The ``-time`` option overrides ``TIME_RUN``. The start and end
+bounds select the hourly maps.
+
+The report checks the reference grids and station files before processing.
+Snow height also checks satellite and S3M inputs and records a shared NetCDF
+output once per hour. The other converters record hourly GeoTIFFs.
+Missing inputs produce a nonzero exit status and allow a retry.
+Use ``-f`` to repeat a completed conversion for the same run hour.
+Running conversions are skipped. Omit the report section or leave
+``PATH_REPORT`` unset in the example configurations to run without file
+checks or duplicate suppression. Reports with the old ``report_<date>.json``
+name do not suppress a run under the new filename.
+
 Merging and rainfall disaggregation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -219,17 +246,19 @@ Monitoring applications and interfaces
 
 The monitoring examples are grouped under ``workflow/monitoring/``:
 
-* ``app_monitoring_main_example.py`` demonstrates start/heartbeat/finish
+* ``app_monitoring_lifecycle_example.py`` demonstrates start/heartbeat/finish
   lifecycle records.
 * ``app_monitoring_memory_example.py`` samples configured process and host CPU
   and RAM and can make a RAM plot.
+* ``app_monitoring_memory_workload.py`` allocates a test buffer and records
+  its own memory usage before, during and after the allocation.
 * ``app_monitoring_status_demo.py`` creates synthetic run states for Hydrapp;
   ``--resources`` also samples the demo process.
-* ``app_monitoring_ruler_example.py`` runs the native Ruler report on configured
+* ``app_monitoring_system_example.py`` runs the system report on configured
   processes and resources.
-* ``app_monitoring_ruler_demo.py`` creates bounded sample data for the native
-  Ruler report.
-* ``app_monitoring_ruler_workload.py`` provides the bounded process workload
+* ``app_monitoring_system_demo.py`` creates bounded sample data for the native
+  system report.
+* ``app_monitoring_system_workload.py`` provides the bounded process workload
   used by monitoring examples.
 
 Commands and JSON examples are in :doc:`monitoring`. Hydrapp is the current

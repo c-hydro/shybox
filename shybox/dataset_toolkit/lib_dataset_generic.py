@@ -3,8 +3,13 @@ Library Features:
 
 Name:          lib_dataset_generic
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20260813'
-Version:       '1.2.0'
+Date:          '20261229'
+Version:       '1.2.1'
+
+# Version history
+# 1.2.1 (2026-12-29) Convert named grid collections to datasets for default NetCDF output.
+# 1.2.0 (2026-08-13) Updated dataset input and output handling.
+# 1.0.0 (2025-02-05) First release of the lib_dataset_generic library in SHYBOX.
 """
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
@@ -546,7 +551,7 @@ def write_to_file(data, path,
         elif file_type in ['default']:
 
             # adjust attributes to avoid not permitted format
-            obj_data = to_nc_attrs(data)
+            obj_data = to_nc_attrs(xr.Dataset(data) if isinstance(data, dict) else data)
             # dump to nc file
             obj_data.to_netcdf(path, format='NETCDF4', engine='netcdf4')
 

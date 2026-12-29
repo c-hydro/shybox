@@ -1,0 +1,26 @@
+{
+  "configuration": {
+    "priority": {"reference": "environment", "other": "user"},
+    "flags": {},
+    "variables": {
+      "lut": {"environment": {}, "user": {}},
+      "format": {},
+      "template": {}
+    },
+    "monitoring": {
+      "report": {
+        "path": "reports/rainfall",
+        "file_name": "report_%Y%m%d_%H.json",
+        "run_time": "2026-12-28T12:00:00Z",
+        "force": false,
+        "variables": {"domain": "marche", "unit": "mm"},
+        "environment": ["MODEL_NAME"]
+      }
+    },
+    "destination": {
+      "path": "data/rainfall",
+      "file_name": "rainfall_mm_%Y%m%d_%H.json"
+    },
+    "rainfall_cm": [0.5, 1.2, 0.8]
+  }
+}

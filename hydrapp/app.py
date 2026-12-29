@@ -7,8 +7,8 @@ from pathlib import Path
 from flask import Response, Flask, jsonify, render_template, request, send_file, redirect, url_for
 
 from hydrapp.data import Catalog, DataError, SERIES, load_config
-from shybox.monitoring_toolkit.execution import MonitoringCatalog
-from shybox.monitoring_toolkit.resources import read_memory_snapshot
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import MonitoringCatalog
+from shybox.monitoring_toolkit.lib_monitoring_resources import read_memory_snapshot
 from shybox.publishing_toolkit import LegacyFigureCatalog
 
 

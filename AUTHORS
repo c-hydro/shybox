@@ -14,7 +14,8 @@ Adapted components
   CIMA Research Foundation; legacy monitoring/publication formats and figure examples.
 * RULER - RUntime anaLyzER: Fabio Delogu, CIMA Research Foundation, Department of
   Hydrology and Hydraulics. The integrated Ruler implementation retains the upstream
-  MIT licence and revision provenance in shybox/monitoring_toolkit/resources/ruler/engine/.
+  MIT licence and revision provenance in shybox/monitoring_toolkit/SYSTEM_LICENSE.rst
+  and shybox/monitoring_toolkit/SYSTEM_SOURCE.md.
 
 Hydrapp is the SHYBOX Flask viewer, evolved from the earlier dashboard and HAT
 publication examples. Component credits do not change their original licences.

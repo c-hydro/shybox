@@ -1,13 +1,42 @@
 Installation
 ============
 
+Install the Python library from this checkout
+---------------------------------------------
+
+Use a virtual environment and run these commands from the repository root.
+SHYBOX 1.7.7 requires Python 3.10 or later.
+Python 3.12 is the tested version.
+
+.. code-block:: bash
+
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install .
+   python -m pip check
+   python -c "import shybox; print(shybox.__version__)"
+
+Select optional dependencies for the features you need.
+
+.. code-block:: bash
+
+   python -m pip install ".[monitoring,points,downloader]"
+
+* ``monitoring`` adds process sampling and plotting.
+* ``points`` adds raster I/O and resampling for station interpolation.
+* ``downloader`` adds PostgreSQL access through psycopg.
+
+The wheel contains the ``shybox`` library. Run the examples and their JSON
+settings from the source checkout. The bounded monitoring demo launches a
+child from ``workflow.monitoring``, so run it from the repository root.
+Install external models such as PRISM separately. Use the Conda environment
+below for the full GIS toolchain, including the GDAL Python bindings.
+
 Scientific environment
 ----------------------
 
 Use Linux and the supplied Conda setup for the scientific and GIS libraries.
-The environment files target **Python 3.12**. Although package metadata declares
-Python 3.9 or later, use Python 3.12 for this development setup: some modules
-use the standard-library ``tomllib`` module directly.
+The environment files target **Python 3.12**.
 
 .. code-block:: bash
 

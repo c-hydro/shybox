@@ -1,0 +1,23 @@
+{
+  "configuration": {
+    "priority": {"reference": "environment", "other": "user"},
+    "flags": {},
+    "variables": {
+      "lut": {"environment": {}, "user": {}},
+      "format": {},
+      "template": {}
+    },
+    "memory_workload": {
+      "memory_mib": 1024,
+      "hold_seconds": 30,
+      "interval_seconds": 1,
+      "plot": true,
+      "output": {"folder_name": "../../exec/monitoring_memory_workload"}
+    },
+    "log": {
+      "path": null,
+      "file_name": null,
+      "handlers": ["stream"]
+    }
+  }
+}

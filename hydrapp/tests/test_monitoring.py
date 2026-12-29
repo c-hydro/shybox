@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from hydrapp.app import create_app
-from shybox.monitoring_toolkit.execution import RunMonitor
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import RunMonitor
 
 
 class MonitoringDashboardTests(unittest.TestCase):

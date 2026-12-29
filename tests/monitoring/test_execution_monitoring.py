@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from shybox.logging_toolkit.logging_handler import LoggingManager
-from shybox.monitoring_toolkit.execution import read_status
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import read_status
 from shybox.runner_toolkit.execution.execution_handler import ExecutionManager
 
 

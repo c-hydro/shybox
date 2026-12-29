@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from shybox.monitoring_toolkit.monitoring_execution_handler import MonitoringExecutionManager as MonitoringManager
-from shybox.monitoring_toolkit.lib_monitoring_io import read_status
+from shybox.monitoring_toolkit.lib_monitoring_common import read_status
 
 
 class TestMonitoringPaths(unittest.TestCase):

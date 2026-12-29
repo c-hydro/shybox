@@ -1,10 +1,14 @@
 """
-Class Features
+Library Features:
 
 Name:          config_handler
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20251120'
-Version:       '1.6.0'
+Date:          '20261228'
+Version:       '1.7.0'
+
+# Version history
+# 1.7.0 (2026-12-28) Shared JSON loading and environment expansion across configuration methods.
+# 1.6.0 (2025-11-20) Previous configuration manager version.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -26,7 +30,7 @@ from shybox.logging_toolkit.logging_handler import LoggingManager
 from shybox.default.lib_default_log import log_file
 
 from shybox.config_toolkit.lib_config_utils import (
-    autofill_mapping, fill_with_mapping, sanitize_lut_quotes, _normalize_path_like_string)
+    autofill_mapping, fill_with_mapping, sanitize_lut_quotes, _normalize_path_like_string, _expand_env_in_string)
 # ----------------------------------------------------------------------------------------------------------------------
 
 
@@ -205,6 +209,12 @@ class ConfigManager:
 
         return blocks_of_mandatory
 
+    @staticmethod
+    def read_json_file(path):
+        """Load a JSON document, including native formats without SHYBOX LUT sections."""
+        with open(path, 'r') as stream:
+            return json.load(stream)
+
     # CLASS METHOD: load from dict / JSON string / file
     @classmethod
     def from_source(
@@ -247,10 +257,9 @@ class ConfigManager:
             if not os.path.isfile(src):
                 log.error(f"JSON file not found: {src}", tag="config")
                 raise FileNotFoundError(f"JSON file not found: {src}")
-            with open(src, "r") as f:
-                log.info_up(f"Read JSON json {src} ... ")
-                data = json.load(f)
-                log.info_down(f"Read JSON json {src} ... DONE")
+            log.info_up(f"Read JSON json {src} ... ")
+            data = cls.read_json_file(src)
+            log.info_down(f"Read JSON json {src} ... DONE")
 
         else:
             log.error(f"Unsupported source type: {type(src)}", tag="config")
@@ -1703,38 +1712,7 @@ class ConfigManager:
 
     # --------------------------------------------------------------
     # Environment expansion helpers
-    def _expand_env_in_string(
-        self,
-        s: str,
-        env_map: dict[str, str],
-    ) -> str:
-        """
-        Expand environment-like variables inside a string using env_map.
-
-        Rules:
-        - Supports: $VAR and ${VAR}
-        - Only expands variables with names matching [A-Z_][A-Z0-9_]*.
-          This preserves lowercase HMC-style tokens like $yyyy, $mm, $dd.
-        - Also applies os.path.expanduser() so that '~' is expanded.
-        """
-
-        if not isinstance(s, str) or not s:
-            return s
-
-        # Expand '~', '~user', etc.
-        s = os.path.expanduser(s)
-
-        pattern = re.compile(
-            r"\$(?:\{(?P<braced>[A-Z_][A-Z0-9_]*)\}|(?P<plain>[A-Z_][A-Z0-9_]*))"
-        )
-
-        def _repl(match: re.Match) -> str:
-            name = match.group("braced") or match.group("plain")
-            if name in env_map:
-                return env_map[name]
-            return match.group(0)
-
-        return pattern.sub(_repl, s)
+    _expand_env_in_string = staticmethod(_expand_env_in_string)
 
     def expand_env(
         self,

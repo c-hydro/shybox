@@ -6,6 +6,102 @@ The 1.6.0–1.6.3 entries below number earlier development
 snapshots in chronological order; they do not create historical release tags.
 Legacy release dates follow main/* tags where available.
 
+Unreleased
+**********
+
+- MONITORING: Keep the VDA settings for air temperature, snow height and
+  GRISO rain alongside the per-variable report examples on this branch.
+
+Version 1.7.7 [2026-12-29]
+**************************
+
+- OBS: Add per-variable conversion reports with input and output checks,
+  duplicate-run protection and forced reruns for six point-to-grid workflows.
+  Wind speed reads one hourly CSV. Enable optional station tables and maps.
+- API: Wind speed, relative humidity and incoming radiation interpolation
+  functions return NumPy arrays. Use points_to_grid_adapter for labeled grids.
+  Replace imports from points_adapter with the dedicated grid or time-series adapter.
+- DATASETS: Accept integer EPSG codes in structure templates and write named
+  grid collections to NetCDF.
+- MONITORING: Separate lifecycle, memory and system monitoring. Add RunReport
+  and examples for writing and reading conversion reports.
+- PACKAGING: Require Python 3.10 or later. Include project metadata, system
+  monitoring credits and HMC namelist templates in wheels. Add the points extra.
+- DOCS: Group dataset applications by HMC, NWP, OBS and S3M with downloadable
+  settings, commands and guidance on reference-only examples.
+
+Version 1.7.6 [2026-12-23]
+**************************
+
+- POINTS: Separate grid and time-series adapters while preserving legacy imports.
+  Add humidity, wind and radiation workflows, elevation-aware air temperature
+  and GRISO rainfall with optional station quality codes.
+- DATASETS: Reject unresolved file placeholders before reading. Update grid
+  masking, GeoTIFF coordinates and missing-value handling.
+- WORKFLOW: Group converters by obs, nwp, hmc and s3m. Update Docker paths
+  and add a launcher for domain and time mergers.
+- SETUP: Pin PRISM and RFarm as Git submodules with optional setup downloads.
+- DOCS: Map converter settings, merge applications and RainFARM disaggregation.
+
+Version 1.7.5 [2026-11-27]
+**************************
+
+Analyzer
+--------
+
+- Document the deterministic and ensemble HMC time-series entry points.
+
+Datasets
+--------
+
+- Read hourly station rows and optional quality codes from a single CSV
+  in the 30 November point-to-map update on main. Select fields by name and
+  optionally rename them. Add an opt-in interpolated grid preview.
+- Resolve ``{case}`` from ``DOMAIN_NAME`` in the point-to-grid and Flood-PROOFS ICON examples.
+
+Downloader
+----------
+
+- Include all weather-station observation fields in each hourly station CSV and preserve
+  the original six columns at the start. Preserve finite SQL quality codes
+  and default missing or non-finite codes to zero. Missing measurements
+  retain their configured marker.
+- Use case-neutral downloader profile names and configure the provider in JSON.
+
+Geo
+---
+
+- Derive the GeoTIFF transform from regularly spaced data coordinates when
+  the transform is unavailable. Read the CRS from input metadata or use
+  WGS 84 for geographic longitude and latitude grids.
+
+Monitoring
+----------
+
+- Document the lifecycle, resource sampling and Ruler workflow examples.
+
+Runner
+------
+
+- List the HMC and S3M forcing preparation and model execution entry points.
+
+Version 1.7.4 [2026-11-26]
+**************************
+
+- DOWNLOADER: Add hourly PostgreSQL station CSV exports and VDA profiles for
+  local SSH forwarding and direct server connections.
+- CONFIGURATION: Select database providers and validate active source and
+  destination pairs. Enable rain, temperature, humidity, wind, snow and
+  radiation. Configure optional discharge and soil saturation.
+- DOWNLOADER: Add a CVA dam provider and local and server profiles for
+  hourly reservoir water level and turbine discharge. Name launchers by
+  observation type and include the provider in the JSON profile names.
+- OPERATIONS: Run the selected Conda interpreter in realtime and history
+  modes. Use per-hour, per-label locks and Bash environment reports.
+  Add ``-f`` to run despite a held lock and write a separate report.
+- DOCUMENTATION: Add the downloader guide and update the package, citation
+  and Read the Docs release metadata. Document the branch and tag names.
+
 Version 1.7.3 [2026-11-20]
 **************************
 

@@ -3,8 +3,13 @@ Library Features:
 
 Name:          lib_proc_interpolate_generic
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20260928'
-Version:       '1.1.0'
+Date:          '20261229'
+Version:       '1.2.0'
+
+# Version history
+# 1.2.0 (2026-12-29) Move station filtering and coordinate preparation into variable-specific modules.
+# 1.1.0 (2026-09-28) Generic grid interpolation and masking.
+# 1.0.0 (2026-01-14) First release of the lib_proc_interpolate_generic library in SHYBOX.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -13,7 +18,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 import numpy as np
-import pandas as pd
 import xarray as xr
 
 from pyresample import geometry
@@ -190,53 +194,6 @@ def interpolate_points2grid_base(
 # ----------------------------------------------------------------------------------------------------------------------
 
 
-def filter_station_values(data: pd.DataFrame, value_column: str, *, no_data_value: float | None = None,
-                          minimum: float | None = None, maximum: float | None = None) -> pd.DataFrame:
-    """Keep finite station observations within the configured value bounds."""
-    values = pd.to_numeric(data[value_column], errors='coerce')
-    valid = np.isfinite(values)
-    if no_data_value is not None:
-        valid &= values.ne(no_data_value)
-    if minimum is not None:
-        valid &= values.ge(minimum)
-    if maximum is not None:
-        valid &= values.le(maximum)
-
-    filtered = data.loc[valid].copy()
-    filtered[value_column] = values.loc[valid]
-    return filtered
-
-
-def interpolate_station_values(
-        data: pd.DataFrame, terrain: xr.DataArray, *, variable_name: str, units: str,
-        minimum: float | None = None, maximum: float | None = None, value_column: str = 'value',
-        longitude_column: str = 'longitude', latitude_column: str = 'latitude',
-        longitude_coord: str = 'longitude', latitude_coord: str = 'latitude',
-        no_data_value: float = -9999.0, fill_value: float | None = None,
-        method: str = 'idw', **interpolation_options) -> xr.DataArray:
-    """Interpolate one hour of station values to a terrain grid and apply its mask."""
-    points = filter_station_values(data, value_column, no_data_value=no_data_value, minimum=minimum, maximum=maximum)
-    longitude = terrain[longitude_coord]
-    latitude = terrain[latitude_coord]
-    if terrain.ndim != 2 or longitude.ndim != 1 or latitude.ndim != 1 or longitude.dims == latitude.dims:
-        raise ValueError('Terrain must have separate one-dimensional longitude and latitude axes.')
-    terrain = terrain.transpose(latitude.dims[0], longitude.dims[0])
-    grid_lons, grid_lats = np.meshgrid(longitude.values, latitude.values)
-    fill_value = no_data_value if fill_value is None else fill_value
-
-    values = interpolate_points2grid_base(
-        points[value_column].to_numpy(dtype=float),
-        pd.to_numeric(points[longitude_column], errors='coerce').to_numpy(dtype=float, na_value=np.nan),
-        pd.to_numeric(points[latitude_column], errors='coerce').to_numpy(dtype=float, na_value=np.nan),
-        grid_lons, grid_lats, method=method, fill_value=fill_value, **interpolation_options,
-    )
-    attrs = {name: terrain.attrs[name] for name in ('crs', 'transform') if name in terrain.attrs}
-    grid = xr.DataArray(values, dims=terrain.dims, coords=terrain.coords, name=variable_name,
-                        attrs={**attrs, 'units': units, 'nodata': fill_value})
-    return mask_grid(grid, terrain, fill_value=fill_value)
-
-
-# ----------------------------------------------------------------------------------------------------------------------
 # helper to find the no_data in the grid
 def _grid_nodata(data: xr.DataArray):
     for metadata, key in ((data.attrs, 'nodata'), (data.attrs, '_FillValue'), (data.encoding, '_FillValue')):

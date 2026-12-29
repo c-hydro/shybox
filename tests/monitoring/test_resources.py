@@ -8,8 +8,8 @@ import sys
 import tempfile
 import unittest
 
-from shybox.monitoring_toolkit.resources import ProcessMemoryMonitor, load_memory_config, plot_memory_history
-from shybox.monitoring_toolkit.resources import read_memory_snapshot
+from shybox.monitoring_toolkit.lib_monitoring_resources import ProcessMemoryMonitor, load_memory_config, plot_memory_history
+from shybox.monitoring_toolkit.lib_monitoring_resources import read_memory_snapshot
 
 
 class ResourceMonitoringTests(unittest.TestCase):
@@ -60,6 +60,12 @@ class ResourceMonitoringTests(unittest.TestCase):
         self.assertIn('cpu_percent',rows[0]);self.assertIn('host_cpu_used_percent',rows[0])
         image=self.root/'memory.png';plot_memory_history(path,image)
         self.assertTrue(image.read_bytes().startswith(b'\x89PNG'))
+
+    def test_system_settings_preserve_snapshot_schema(self):
+        self.config['system'] = {'enabled': True, 'disk_paths': [str(self.root)]}
+        report = ProcessMemoryMonitor(self.config).sample()['ruler']
+        self.assertIn('memory', report)
+        self.assertIn('disk', report)
 
     def test_ruler_native_report_contains_host_and_selected_process(self):
         self.config['ruler']={'enabled':True,'disk_paths':[str(self.root)],'process_memory_type':'partial'}

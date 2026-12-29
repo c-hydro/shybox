@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from shybox.config_toolkit.config_handler import ConfigManager
+from shybox.config_toolkit.lib_config_utils import fill_with_mapping
 
 
 class TestNestedSections(unittest.TestCase):
@@ -38,6 +39,31 @@ class TestNestedSections(unittest.TestCase):
         return ConfigManager.from_source(payload, root_key='configuration',
                                          auto_merge_lut=False, auto_env_override=False, auto_validate=False,
                                          auto_fill_lut=False, convert_none_to_nan=False, **kwargs)
+
+    def test_home_in_literal_and_substituted_strings(self):
+        manager = self.manager()
+        manager.variables['lut']['path_report'] = '$HOME/Desktop/shybox/report/'
+        with patch.dict(os.environ, {'HOME': '/home/example'}):
+            result = manager.fill_obj_from_lut(section={
+                'literal': 'prefix $HOME/Desktop/shybox',
+                'path': '{path_report}/{domain}/wind_speed',
+                'variable': '{path_report}',
+            })
+        self.assertEqual(result['literal'], 'prefix /home/example/Desktop/shybox')
+        self.assertEqual(result['path'], '/home/example/Desktop/shybox/report/marche/wind_speed')
+        self.assertEqual(result['variable'], '/home/example/Desktop/shybox/report/')
+
+    def test_recursive_environment_paths(self):
+        raw = {'path': '{folder}', 'children': ['{folder}/{domain}', '${HOME}/data',
+                                                ('{alias}/file', '$yyyy/${mm}', '${UNSET}/{missing}')]}
+        lut = {'folder': '$HOME/reports', 'alias': '{folder}', 'domain': 'vda', 'HOME': 'wrong'}
+        with patch.dict(os.environ, {'HOME': '/work'}, clear=True):
+            result, unresolved = fill_with_mapping(raw, lut, in_place=False)
+        self.assertEqual(result['path'], '/work/reports')
+        self.assertEqual(result['children'], ['/work/reports/vda', '/work/data',
+                                              ('/work/reports/file', '$yyyy/${mm}', '${UNSET}/{missing}')])
+        self.assertEqual(unresolved, {'missing'})
+        self.assertEqual(raw['path'], '{folder}')
 
     def test_application_root_is_relative_to_configuration(self):
         manager = self.manager()

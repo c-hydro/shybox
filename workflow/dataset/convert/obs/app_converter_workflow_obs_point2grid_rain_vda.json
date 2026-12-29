@@ -18,9 +18,10 @@
         },
         "environment": {
           "domain_name": "DOMAIN_NAME",
-          "path_geo": "PATH_GEO",
+          "path_geo": "PATH_GEO", "path_report": "PATH_REPORT",
           "path_dynamic_source": "PATH_SRC", "path_dynamic_destination": "PATH_DST",
           "file_time_source": "TIME_RUN", "file_time_destination": "TIME_RUN",
+          "file_time_report": "TIME_RUN", "time_report": "TIME_RUN",
           "time_run": "TIME_RUN", "time_period" : "TIME_PERIOD",
           "time_start": "TIME_START", "time_end": "TIME_END",
           "path_app": "PATH_APP",
@@ -29,10 +30,11 @@
       },
       "format": {
         "domain_name": "string",
-        "path_geo": "string",
+        "path_geo": "string", "path_report": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "string", "path_time_destination": "string",
         "file_time_source": "timestamp",  "file_time_destination": "timestamp",
+        "file_time_report": "timestamp", "time_report": "string",
         "time_direction": "string", "time_run": "string",
         "time_start": "string", "time_end": "string",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
@@ -44,10 +46,11 @@
       },
       "template": {
         "domain_name": "string",
-        "path_geo": "string",
+        "path_geo": "string", "path_report": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "%Y/%m/%d/", "path_time_destination": "%Y/%m/%d/",
         "file_time_source": "%Y%m%d%H%M", "file_time_destination": "%Y%m%d%H%M",
+        "file_time_report": "%Y%m%d%H00", "time_report": "%Y%m%d%H00",
         "time_direction": "string", "time_run": "%Y%m%d%H00",
         "time_start": "%Y%m%d%H00", "time_end": "%Y%m%d%H00",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
@@ -56,6 +59,19 @@
         "path_log": "string", "file_log": "string",
         "path_tmp": "string",
         "execution_name": "string", "execution_mode": "string"
+      }
+    }
+  },
+  "monitoring": {
+    "report": {
+      "path": "{path_report}/{domain_name}/rain",
+      "file_name": "report_obs2map_rain_{file_time_report}.json",
+      "force": false,
+      "variables": {
+        "domain": "{domain_name}",
+        "variable": "rain",
+        "path_report": "{path_report}",
+        "time_report": "{time_report}"
       }
     }
   },

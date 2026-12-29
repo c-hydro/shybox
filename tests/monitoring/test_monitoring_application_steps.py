@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import call, patch
 
-from workflow.monitoring import app_monitoring_main_example as example
+from workflow.monitoring import app_monitoring_lifecycle_example as example
 
 
 class TestApplicationSteps(unittest.TestCase):

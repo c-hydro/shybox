@@ -3,19 +3,25 @@ Library Features:
 
 Name:          lib_config_utils
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20251120'
-Version:       '1.0.0'
+Date:          '20261228'
+Version:       '1.1.0'
+
+# Version history
+# 1.1.0 (2026-12-28) Expanded environment paths during recursive LUT substitution.
+# 1.0.0 (2025-11-20) First release of the configuration utilities in SHYBOX.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
 import copy
+import os
 import re
 
 from shybox.logging_toolkit.lib_logging_utils import with_logger
 
 # anchor regex to find {placeholders} in strings
-_PLACEHOLDER_RE = re.compile(r"{([^{}]+)}")
+_PLACEHOLDER_RE = re.compile(r"(?<!\$){([^{}]+)}")
+_ENV_RE = re.compile(r"\$(?:\{([A-Z_][A-Z0-9_]*)\}|([A-Z_][A-Z0-9_]*)(?![a-zA-Z0-9_]))")
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -158,6 +164,20 @@ def _normalize_path_like_string(value: str) -> str:
     # No scheme → assume filesystem-like path
     return re.sub(r"//+", "/", value)
 
+# helper to expand the env if are in the string
+def _expand_env_in_string(s, env_map=None):
+    """Expand home paths and uppercase environment names, preserving HMC time tokens."""
+    if not isinstance(s, str) or not s:
+        return s
+    if s.startswith('~'):
+        s = os.path.expanduser(s)
+    if '$' not in s:
+        return s
+    if env_map is None:
+        env_map = os.environ
+    return _ENV_RE.sub(lambda match: env_map.get(match[1] or match[2], match[0]), s)
+
+
 # helper to fill object recursively (internal)
 def _fill_obj_recursive(obj, tags: dict, strict: bool, unresolved: set, none_as_none: bool = True):
     """
@@ -196,7 +216,7 @@ def _fill_obj_recursive(obj, tags: dict, strict: bool, unresolved: set, none_as_
 
                     value = str(val)
                     unresolved.update(_PLACEHOLDER_RE.findall(value))
-                    return value
+                    return _expand_env_in_string(value)
 
                 unresolved.add(key)
                 return s
@@ -222,9 +242,6 @@ def _fill_obj_recursive(obj, tags: dict, strict: bool, unresolved: set, none_as_
 
             s = _PLACEHOLDER_RE.sub(repl, s)
 
-        # normalize path-like strings (remove accidental `//`)
-        s = _normalize_path_like_string(s)
-
         # Check for remaining placeholders and replace using tags
         if "{" in s and "}" in s:
 
@@ -242,7 +259,7 @@ def _fill_obj_recursive(obj, tags: dict, strict: bool, unresolved: set, none_as_
             s = _PLACEHOLDER_RE.sub(replace_remaining, s)
             unresolved.update(_PLACEHOLDER_RE.findall(s))
 
-        return s
+        return _normalize_path_like_string(_expand_env_in_string(s))
 
     # int, float, None, etc.
     return obj

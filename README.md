@@ -1,6 +1,6 @@
 # SHYBOX — Snow and Hydrologic Modeling Toolbox
 
-[![Version 1.7.3](https://img.shields.io/badge/version-1.7.3-blue)](pyproject.toml)
+[![Version 1.7.7](https://img.shields.io/badge/version-1.7.7-blue)](pyproject.toml)
 [![Documentation Status](https://readthedocs.org/projects/shybox/badge/?version=latest)](https://shybox.readthedocs.io/en/latest/)
 [![Documentation build](https://github.com/c-hydro/shybox/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/c-hydro/shybox/actions/workflows/docs.yml)
 [![License](https://img.shields.io/badge/license-EUPL--1.2-blue.svg)](LICENSE)
@@ -13,15 +13,22 @@
 
 SHYBOX brings the stages of a modeling application into a consistent workflow: prepare observations and weather forecasts, organize model inputs, configure and run simulations, then analyze, display and monitor their outputs. Reusable components handle configuration, datasets, time, logging and processing orchestration.
 
-## Release 1.7.3
+## Release 1.7.7
 
-Version **1.7.3** adds deterministic and probabilistic HMC/Continuum time-series
-analyzer entry points. Both join simulated discharge and observations by time
-and section and can write NetCDF or Continuum hydrograph JSON. Ensemble NetCDF
-stores simulation members on a dedicated axis and includes per-section column
-offsets. Ensemble JSON adds a member suffix to each simulated series and
-includes shared observations once per section. See the [analyzer guide](docs/workflows.rst)
-and [changelog](CHANGELOG).
+[SHYBOX 1.7.7](https://github.com/c-hydro/shybox/releases/tag/main/1.7.7)
+adds per-variable reports for six station-to-grid workflows. See the
+[application map](docs/applications.rst) and [changelog](CHANGELOG).
+This branch keeps the VDA settings suffix for air temperature, rain and snow height.
+
+### Install this checkout
+
+From the repository root, use Python 3.12 and run
+`python -m pip install .` for the library or
+`python -m pip install ".[monitoring,points,downloader]"` for the optional
+dependencies.
+Keep the checkout for the [monitoring examples](workflow/monitoring/README.md)
+and other workflow scripts. See [installation](docs/installation.rst) for
+GIS dependencies and external models.
 
 Runner examples are in [`workflow/runner/execution/`](workflow/runner/execution/)
 and dataset preparation examples in [`workflow/runner/datasets/`](workflow/runner/datasets/).

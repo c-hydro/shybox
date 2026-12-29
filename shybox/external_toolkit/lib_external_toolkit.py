@@ -3,29 +3,19 @@ import importlib.util
 import logging
 import subprocess
 import sys
-import tomllib
+from shybox import _tool
 
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TOOLKIT_ROOT = Path(__file__).resolve().parent
 
 
 def get_external_config(package_name: str) -> dict:
     """Read external toolkit configuration from pyproject.toml."""
 
-    pyproject_file = PROJECT_ROOT / "pyproject.toml"
-
-    with pyproject_file.open("rb") as file:
-        config = tomllib.load(file)
-
-    toolkits = (
-        config.get("tool", {})
-        .get("shybox", {})
-        .get("external_toolkits", {})
-    )
+    toolkits = _tool.get("external_toolkits", {})
 
     if package_name not in toolkits:
         raise ValueError(
