@@ -1,11 +1,12 @@
 """Produce a monitoring summary using a dashboard or standalone JSON config."""
 import argparse
+from contextlib import redirect_stdout
+import sys
 import json
 from pathlib import Path
 
 from . import MonitoringCatalog
-from .common.io import write_status
-from .common.configuration import resolve_monitoring_config
+from .lib_monitoring_common import monitoring_section, resolve_monitoring_config, write_status
 
 
 def main():
@@ -16,7 +17,9 @@ def main():
     args = parser.parse_args()
     path = Path(args.config).resolve()
     config = json.loads(path.read_text())
-    config = resolve_monitoring_config(config.get('monitoring', config), path.parent)
+    # Keep configuration logs separate from the JSON summary.
+    with redirect_stdout(sys.stderr):
+        config = resolve_monitoring_config(monitoring_section(config, 'monitoring'), path.parent)
     result = MonitoringCatalog(config).summary(date=args.date)
     if args.output:
         write_status(args.output, result)

@@ -30,7 +30,7 @@ from shybox.runner_toolkit.execution.lib_utils_execution import (
     check_library_path,
 )
 
-from shybox.monitoring_toolkit.execution import RunMonitor
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import RunMonitor
 
 from shybox.default.lib_default_time import time_format_algorithm
 from shybox.logging_toolkit.logging_handler import LoggingManager

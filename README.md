@@ -1,6 +1,6 @@
 # SHYBOX — Snow and Hydrologic Modeling Toolbox
 
-[![Version 1.7.6](https://img.shields.io/badge/version-1.7.6-blue)](pyproject.toml)
+[![Version 1.7.7](https://img.shields.io/badge/version-1.7.7-blue)](pyproject.toml)
 [![Documentation Status](https://readthedocs.org/projects/shybox/badge/?version=latest)](https://shybox.readthedocs.io/en/latest/)
 [![Documentation build](https://github.com/c-hydro/shybox/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/c-hydro/shybox/actions/workflows/docs.yml)
 [![License](https://img.shields.io/badge/license-EUPL--1.2-blue.svg)](LICENSE)
@@ -13,16 +13,27 @@
 
 SHYBOX brings the stages of a modeling application into a consistent workflow: prepare observations and weather forecasts, organize model inputs, configure and run simulations, then analyze, display and monitor their outputs. Reusable components handle configuration, datasets, time, logging and processing orchestration.
 
-## Release 1.7.6
+## Release 1.7.7
 
-SHYBOX 1.7.6 maps weather-station observations to grids for rain, air
-temperature, snow height, relative humidity, wind speed and incoming radiation.
-Rain uses PRISM's GRISO interpolator. Temperature uses station elevations
-when available. Both support optional station quality codes.
+[SHYBOX 1.7.7](https://github.com/c-hydro/shybox/releases/tag/main/1.7.7)
+adds JSON run reports to all six observation-to-map applications. Set
+`PATH_REPORT` to check inputs, track output files and skip completed runs.
+See the [point-to-grid guide](https://shybox.readthedocs.io/en/latest/dataset/obs.html)
+for a working configuration, input columns, report paths and forced reruns.
 
-Find each converter and its settings in the [workflow application map](docs/applications.rst).
-Converters now live under `workflow/dataset/convert/{obs,nwp,hmc,s3m}/`.
-The map also covers domain and time merging and RainFARM disaggregation.
+Choose a dataset workflow by task.
+
+| Task | Guide | Applications |
+| --- | --- | --- |
+| Prepare HMC forcing or extract section time series | [HMC](docs/dataset/hmc.rst) | [hmc/](workflow/dataset/convert/hmc/) |
+| Convert weather forecasts to forcing | [NWP](docs/dataset/nwp.rst) | [nwp/](workflow/dataset/convert/nwp/) |
+| Interpolate station data or build hydrographs | [OBS](docs/dataset/obs.rst) | [obs/](workflow/dataset/convert/obs/) |
+| Prepare snow model inputs | [S3M](docs/dataset/s3m.rst) | [s3m/](workflow/dataset/convert/s3m/) |
+
+Use Python 3.10 or later and install `python -m pip install ".[points,monitoring]"`
+for station grids and monitoring. The wheel includes runtime metadata and
+HMC templates. Read the [migration notes](docs/releases.rst) for adapter
+imports and NumPy return types.
 
 To fetch PRISM and RFarm into `shybox/external_toolkit/`, clone with
 `git clone --recurse-submodules https://github.com/c-hydro/shybox.git`

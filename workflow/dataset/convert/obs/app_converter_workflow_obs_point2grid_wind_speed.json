@@ -18,10 +18,11 @@
         },
         "environment": {
           "domain_name": "DOMAIN_NAME", "case": "DOMAIN_NAME",
-          "path_geo": "PATH_GEO",
+          "path_geo": "PATH_GEO", "path_report": "PATH_REPORT",
           "path_dynamic_source": "PATH_SRC", "path_dynamic_destination": "PATH_DST",
           "file_time_source": "TIME_RUN", "file_time_destination": "TIME_RUN",
-          "time_run": "TIME_RUN", "time_period" : "TIME_PERIOD",
+          "file_time_report": "TIME_RUN",
+          "time_report": "TIME_RUN", "time_run": "TIME_RUN", "time_period" : "TIME_PERIOD",
           "time_start": "TIME_START", "time_end": "TIME_END",
           "path_app": "PATH_APP",
           "path_log": "PATH_LOG", "path_tmp": "PATH_TMP"
@@ -29,11 +30,12 @@
       },
       "format": {
         "domain_name": "string", "case": "string",
-        "path_geo": "string",
+        "path_geo": "string", "path_report": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "string", "path_time_destination": "string",
         "file_time_source": "timestamp", "file_time_destination": "timestamp",
-        "time_direction": "string", "time_run": "string",
+        "file_time_report": "timestamp",
+        "time_direction": "string", "time_report": "string", "time_run": "string",
         "time_start": "string", "time_end": "string",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
         "time_start_rounding": "string", "time_end_rounding": "string",
@@ -44,11 +46,12 @@
       },
       "template": {
         "domain_name": "string", "case": "string",
-        "path_geo": "string",
+        "path_geo": "string", "path_report": "string",
         "path_dynamic_source": "string", "path_dynamic_destination": "string",
         "path_time_source": "%Y/%m/%d", "path_time_destination": "%Y/%m/%d",
         "file_time_source": "%Y%m%d%H00", "file_time_destination": "%Y%m%d%H00",
-        "time_direction": "string", "time_run": "%Y%m%d%H00",
+        "file_time_report": "%Y%m%d%H00",
+        "time_direction": "string", "time_report": "%Y%m%d%H00", "time_run": "%Y%m%d%H00",
         "time_start": "%Y%m%d%H00", "time_end": "%Y%m%d%H00",
         "time_period": "int", "time_rounding": "string", "time_frequency": "string",
         "time_start_rounding": "string", "time_end_rounding": "string",
@@ -56,6 +59,19 @@
         "path_log": "string", "file_log": "string",
         "path_tmp": "string",
         "execution_name": "string", "execution_mode": "string"
+      }
+    }
+  },
+  "monitoring": {
+    "report": {
+      "path": "{path_report}/{domain_name}/wind_speed",
+      "file_name": "report_obs2map_wind_speed_{file_time_report}.json",
+      "force": false,
+      "variables": {
+        "domain": "{domain_name}",
+        "variable": "wind_speed",
+        "path_report": "{path_report}",
+        "time_report": "{time_report}"
       }
     }
   },
@@ -72,35 +88,12 @@
       "terrain": {
         "path": "{path_geo}/land/",
         "file_name": "{case}.dem.txt"
-      },
-      "registry_weather_stations": {
-        "path": "{path_geo}/registry/",
-        "file_name": "Registry_WeatherStations.csv",
-        "lut_map": {
-          "id": "ID", "code": "code", "name": "name",
-          "longitude": "longitude", "latitude": "latitude", "altitude": "quota",
-          "is_ott": "isOTT", "is_riscaldato": "isRISCALDATO",
-          "tag":  "tag"
-        },
-        "lut_type": {
-           "id": "int", "code": "int", "name": "str",
-          "longitude": "np.float64", "latitude": "np.float64", "altitude": "float",
-          "is_riscaldato": "int", "is_ott": "int",
-          "tag": "str"
-        }
       }
     },
     "dynamic_data_src": {
-      "data": {
-        "path": "{path_dynamic_source}/{path_time_source}/",
-        "file_name": "weather_stations_wind_speed_{file_time_source}.csv",
-        "format": "csv"
-      },
-      "code": {
-        "path": "{path_dynamic_source}/{path_time_source}/",
-        "file_name": "weather_stations_wind_speed_{file_time_source}.csv",
-        "format": "csv"
-      }
+      "path": "{path_dynamic_source}/{path_time_source}/",
+      "file_name": "weather_stations_wind_speed_{file_time_source}.csv",
+      "format": "csv"
     },
     "dynamic_data_dst": {
       "path": "{path_dynamic_destination}/{path_time_destination}/",
@@ -118,31 +111,34 @@
     "options": {
         "intermediate_output": "Tmp",
         "tmp_dir": "{path_tmp}/{domain_name}/wind_speed",
-        "io_config": {"mode": "many_data_files_to_one_file"}
+        "io_config": {"mode": "one_data_to_one_file"}
     },
     "process_list": {
         "WIND_SPEED_WORKFLOW": [
           {
             "function": "exec_interpolate_points_wind_speed",
-            "datasets": {
-              "data": "wind_speed_value",
-              "code": "wind_speed_code"},
+            "datasets": {"data": "wind_speed_value"},
             "results": {"data": "wind_speed"},
-            "fill_value": -9999, "no_data_value": -9999, "value_column": "data"
+            "args": {
+              "fill_value": -9999, "no_data_value": -9999, "value_column": "data"
+            }
           },
           {
             "function": "exec_mask_grid",
             "datasets": {"data_raw": "wind_speed"},
             "results": {"data_masked": "wind_speed_masked"},
-            "fill_value": -9999, "masked": "by_terrain",
-            "no_data_value": -9999
+            "args": {
+              "fill_value": -9999, "masked": "by_terrain",
+              "no_data_value": -9999
+            }
           },
           {
             "function": "exec_set_null",
             "datasets": {"data_raw": "wind_speed_masked"},
             "results": {"data_avg": "wind_speed"},
-            "fill_value": -9999,
-            "no_data_value": -9999
+            "args" : {
+              "fill_value": -9999, "no_data_value": -9999
+            }
           }
         ]
     }

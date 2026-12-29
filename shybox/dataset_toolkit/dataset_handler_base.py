@@ -3,8 +3,12 @@ Class Features
 
 Name:          dataset_handler_base
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20251104'
-Version:       '1.0.0'
+Date:          '20261229'
+Version:       '1.0.1'
+
+# Version history
+# 1.0.1 (2026-12-29) Convert integer EPSG codes to WKT in dataset templates.
+# 1.0.0 (2025-11-04) First release of the dataset_handler_base library in SHYBOX.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1456,20 +1460,30 @@ class Dataset(ABC, metaclass=DatasetMeta):
         if not isinstance(template_key, list):
             template_key = [template_key]
 
-        # ensure crs object
-        crs = template_array.attrs.get('crs', None)
+        # Prefer explicit CRS metadata over the grid mapping coordinate.
+        crs = template_array.attrs.get('crs')
+        if crs is None:
+            mapping = getattr(template_array, 'spatial_ref', None)
+            if mapping is None:
+                mapping = getattr(template_array, 'crs', None)
+            crs = getattr(mapping, 'crs_wkt', None)
+            if crs is None and isinstance(mapping, xr.DataArray) and mapping.ndim == 0:
+                if mapping.name == 'crs' and mapping.dtype.kind in 'iu':
+                    crs = mapping.item() or None
 
-        if crs is not None:
-            crs_wkt = crs.to_wkt()
-        elif hasattr(template_array, 'spatial_ref'):
-            if hasattr(template_array.spatial_ref, 'crs_wkt'):
-                crs_wkt = template_array.spatial_ref.crs_wkt
-            else:
-                crs_wkt = default_crs_wkt
-        elif hasattr(template_array, 'crs'):
-            crs_wkt = template_array.crs.crs_wkt
-        else:
+        if isinstance(crs, (int, np.integer)):
+            crs = f'EPSG:{int(crs)}'
+
+        if crs is None:
             crs_wkt = default_crs_wkt
+        elif isinstance(crs, str) and crs.upper().startswith('EPSG:'):
+            # Keep the optional geospatial dependency local to EPSG conversion.
+            from rasterio.crs import CRS
+            crs_wkt = CRS.from_string(crs).to_wkt()
+        elif isinstance(crs, str):
+            crs_wkt = crs
+        else:
+            crs_wkt = crs.to_wkt()
 
         # iterate over all keys
         for step_key in template_key:

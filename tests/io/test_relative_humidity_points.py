@@ -42,6 +42,14 @@ class TestRelativeHumidityPoints(unittest.TestCase):
 
         result = interpolate_points_relative_humidity(points, terrain, neighbours=1, fill_value=-32768)
 
+        self.assertIsInstance(result, np.ndarray)
+        np.testing.assert_allclose(result, 50)
+        with patch('shybox.logging_toolkit.lib_logging_utils._get_default_log'):
+            result = exec_interpolate_points_relative_humidity(
+                {'data': points}, terrain=terrain, neighbours=1, fill_value=-32768,
+                variable_in={'datasets': {'mapping': {'data': 'observations'}}},
+                variable_out={'results': {'mapping': {'data': 'relative_humidity'}}},
+            )['relative_humidity']
         np.testing.assert_allclose(result.values, [[50, -32768], [50, 50]])
         self.assertEqual(result.name, 'relative_humidity')
         self.assertEqual(result.attrs, {'units': '%', 'crs': 'EPSG:4326', 'nodata': -32768})

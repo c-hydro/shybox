@@ -18,10 +18,9 @@ import os
 
 try:
     from osgeo import gdal  # optional
-except Exception:  # pragma: no cover
+except ImportError:
     gdal = None
 
-from osgeo import gdal
 
 from shybox.logging_toolkit.lib_logging_utils import with_logger
 # ----------------------------------------------------------------------------------------------------------------------
@@ -253,7 +252,9 @@ def file_to_xarray(file_path: str) -> xr.DataArray:
 
 # ----------------------------------------------------------------------------------------------------------------------
 # method to read data from file (xarray)
-def xarray_to_gdal(data_array: xr.DataArray) -> gdal.Dataset:
+def xarray_to_gdal(data_array: xr.DataArray) -> 'gdal.Dataset':
+    if gdal is None:
+        raise ImportError("xarray_to_gdal requires the GDAL Python bindings (osgeo).")
     temp_file = xarray_to_file(data_array)
 
     # Open the temporary file with GDAL
@@ -267,7 +268,9 @@ def xarray_to_gdal(data_array: xr.DataArray) -> gdal.Dataset:
 
 # ----------------------------------------------------------------------------------------------------------------------
 # method to convert data to file (xarray)
-def gdal_to_xarray(dataset: gdal.Dataset) -> xr.DataArray:
+def gdal_to_xarray(dataset: 'gdal.Dataset') -> xr.DataArray:
+    if gdal is None:
+        raise ImportError("gdal_to_xarray requires the GDAL Python bindings (osgeo).")
 
     # Create a temporary file
     temp_file = tempfile.NamedTemporaryFile(suffix='.tif', delete=False)

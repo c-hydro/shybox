@@ -3,8 +3,12 @@ Library Features:
 
 Name:          points_to_grid_adapter
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20261222'
-Version:       '1.4.0'
+Date:          '20261229'
+Version:       '1.4.1'
+
+# Version history
+# 1.4.1 (2026-12-29) Support shared terrain for GRISO, station grid masking and map debugging.
+# 1.4.0 (2026-12-22) First recorded version of the points_to_grid_adapter library in SHYBOX.
 """
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
@@ -14,10 +18,10 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from shybox.generic_toolkit.lib_utils_debug import plot_data
+from shybox.generic_toolkit.lib_utils_debug import plot_data, plot_points
 from shybox.io_toolkit.lib_io_utils import create_darray
 from shybox.processing_points_toolkit.lib_proc_interpolate_air_temperature import interpolate_points_air_temperature
-from shybox.processing_points_toolkit.lib_proc_interpolate_generic import interpolate_points2grid_base
+from shybox.processing_points_toolkit.lib_proc_interpolate_generic import interpolate_points2grid_base, mask_grid
 from shybox.processing_points_toolkit.lib_proc_interpolate_hs import interp_hsnow
 from shybox.processing_points_toolkit.lib_proc_interpolate_incoming_radiation import interpolate_points_incoming_radiation
 from shybox.processing_points_toolkit.lib_proc_interpolate_relative_humidity import interpolate_points_relative_humidity
@@ -50,12 +54,14 @@ def exec_interpolate_points_rain(
         data_mandatory: bool = True, code_mandatory: bool = False,
         station_id_name: str = 'station_id',
         longitude_name_in: str = 'longitude', latitude_name_in: str = 'latitude',
-        **kwargs):
+        terrain: xr.DataArray = None, **kwargs):
 
     # info algorithm start
     logger_stream.info_up('Interpolate rain points to grid ... ')
 
-    # check terrain object
+    # Accept the shared terrain input and preserve the original rain reference argument.
+    if terrain is not None:
+        ref = terrain
     if ref is None:
         logger_stream.error('Reference object must be defined by data array')
         raise RuntimeError('Data are mandatory to interpolate points to grid')
@@ -114,6 +120,7 @@ def exec_interpolate_points_rain(
         coord_name_x=longitude_coord, coord_name_y=latitude_coord,
         dim_name_x=longitude_dim, dim_name_y=latitude_dim,
     )
+    # add attributes
     grid_da.attrs = {**rainfall.attrs, **data.attrs, **(code.attrs if code is not None else {})}
 
     # debug results
@@ -184,13 +191,9 @@ def exec_interpolate_points_hs(
 
 # ----------------------------------------------------------------------------------------------------------------------
 # helper to interpolate points to grid
-@as_process(input_type='pandas',
-            input_adapter=None,
+@as_process(input_type='pandas', input_adapter=None,
             args_adapter=None,
-            output_adapter={
-                'data': {"method": "fx_to_dict", "kwargs": {}},
-            },
-            output_type='xarray')
+            output_adapter={'data': {"method": "fx_to_dict", "kwargs": {}},}, output_type='xarray')
 @with_logger(var_name='logger_stream')
 def exec_interpolate_points_air_temperature(
         data: Union[pd.DataFrame, None] = None,
@@ -281,41 +284,162 @@ def exec_interpolate_points_air_temperature(
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
-# method to interpolate relative_humidity points
+# method to interpolate relative humidity points
 @as_process(input_type='pandas', output_adapter={'data': {'method': 'fx_to_dict'}}, output_type='xarray')
 def exec_interpolate_points_relative_humidity(
         data: pd.DataFrame, terrain: xr.DataArray, time: pd.Timestamp = None, time_dim: str = 'time',
-        value_column: str = 'value', no_data_value: float = -9999.0, **kwargs):
-    """Select an hour of observations and interpolate relative humidity."""
-    return _interpolate_station_hour(interpolate_points_relative_humidity, data, terrain,
-                                     time=time, time_dim=time_dim, value_column=value_column,
-                                     no_data_value=no_data_value, **kwargs)
-# ----------------------------------------------------------------------------------------------------------------------
+        value_column: str = 'value', no_data_value: float = -9999.0, *, code=None,
+        variable_name: str = 'relative_humidity', fill_value=None,
+        longitude_coord='longitude', latitude_coord='latitude',
+        flag_station: bool = False, station_id_name: str = 'station_id',
+        flag_background: bool = False, debug_data: Union[bool, str] = False, debug_results: bool = False, **kwargs):
 
-# ----------------------------------------------------------------------------------------------------------------------
-# method to interpolate wind_speed points
-@as_process(input_type='pandas', output_adapter={'data': {'method': 'fx_to_dict'}}, output_type='xarray')
-def exec_interpolate_points_wind_speed(data: pd.DataFrame, terrain: xr.DataArray, **kwargs):
-    """Interpolate one hour of observed wind speed."""
-    return _interpolate_station_hour(interpolate_points_wind_speed, data, terrain, **kwargs)
-# ----------------------------------------------------------------------------------------------------------------------
-
-# ----------------------------------------------------------------------------------------------------------------------
-# method to interpolate incoming_radiation points
-@as_process(input_type='pandas', output_adapter={'data': {'method': 'fx_to_dict'}}, output_type='xarray')
-def exec_interpolate_points_incoming_radiation(data: pd.DataFrame, terrain: xr.DataArray, **kwargs):
-    """Interpolate one hour of observed incoming radiation."""
-    return _interpolate_station_hour(interpolate_points_incoming_radiation, data, terrain, **kwargs)
-# ----------------------------------------------------------------------------------------------------------------------
-
-# ----------------------------------------------------------------------------------------------------------------------
-# helper method to configure the interpolation methods
-def _interpolate_station_hour(interpolate, data, terrain, *, time=None, time_dim='time', code=None, **kwargs):
+    # Select observations for the requested hour.
     points = data if time is None else _select_by_time(data, pd.Timestamp(time), time_dim)
     if points is None or points.empty:
         return None
-    return interpolate(points, terrain, **kwargs)
 
+    # Inspect the input table, station map or both before filtering.
+    if debug_data:
+        plot_points(
+            points, value_column=value_column, no_data_value=no_data_value,
+            longitude_column=kwargs.get('longitude_column', 'longitude'),
+            latitude_column=kwargs.get('latitude_column', 'latitude'),
+            view='both' if debug_data is True else debug_data, flag_background=flag_background,
+            flag_station=flag_station, station_id_name=station_id_name,
+            title=f'{variable_name} observations' + (f' | {time}' if time is not None else ''),
+        )
+
+    # Interpolate the station observations onto the terrain grid.
+    fill_value = no_data_value if fill_value is None else fill_value
+    grid_values = interpolate_points_relative_humidity(
+        points, terrain, value_column=value_column, no_data_value=no_data_value, fill_value=fill_value,
+        longitude_coord=longitude_coord, latitude_coord=latitude_coord, **kwargs,
+    )
+
+    # Create the DataArray, preserve spatial metadata and mask the terrain.
+    longitude, latitude = terrain[longitude_coord], terrain[latitude_coord]
+    grid = create_darray(
+        grid_values, longitude.values, latitude.values, name=variable_name,
+        coord_name_x=longitude_coord, coord_name_y=latitude_coord,
+        dim_name_x=longitude.dims[0], dim_name_y=latitude.dims[0],
+    ).assign_coords(terrain.coords)
+    grid.attrs = {key: terrain.attrs[key] for key in ('crs', 'transform') if key in terrain.attrs}
+    grid.attrs.update(units='%', nodata=fill_value)
+    grid = mask_grid(grid, terrain, fill_value=fill_value)
+
+    # Exclude missing cells from the debug color scale.
+    if debug_results:
+        plot_data(grid.where(grid != fill_value), title='Interpolated grid' + (f' | {time}' if time is not None else ''),
+                  plot_block=False)
+    return grid
+# ----------------------------------------------------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------------------------------------------------
+# method to interpolate wind speed points
+@as_process(input_type='pandas', output_adapter={'data': {'method': 'fx_to_dict'}}, output_type='xarray')
+def exec_interpolate_points_wind_speed(
+        data: pd.DataFrame, terrain: xr.DataArray, time: pd.Timestamp = None, time_dim: str = 'time',
+        value_column: str = 'value', no_data_value: float = -9999.0, *, code=None,
+        variable_name: str = 'wind_speed', fill_value=None,
+        longitude_coord='longitude', latitude_coord='latitude',
+        flag_station: bool = True, station_id_name: str = 'station_id',
+        flag_background: bool = True, debug_data: Union[bool, str] = False, debug_results: bool = False, **kwargs):
+
+    # Select observations for the requested hour.
+    points = data if time is None else _select_by_time(data, pd.Timestamp(time), time_dim)
+    if points is None or points.empty:
+        return None
+
+    # Inspect the input table, station map or both before filtering.
+    if debug_data:
+        plot_points(
+            points, value_column=value_column, no_data_value=no_data_value,
+            longitude_column=kwargs.get('longitude_column', 'longitude'),
+            latitude_column=kwargs.get('latitude_column', 'latitude'),
+            view='both' if debug_data is True else debug_data, flag_background=flag_background,
+            flag_station=flag_station, station_id_name=station_id_name,
+            title=f'{variable_name} observations' + (f' | {time}' if time is not None else ''),
+        )
+
+    # Interpolate the station observations onto the terrain grid.
+    fill_value = no_data_value if fill_value is None else fill_value
+    grid_values = interpolate_points_wind_speed(
+        points, terrain, value_column=value_column, no_data_value=no_data_value, fill_value=fill_value,
+        longitude_coord=longitude_coord, latitude_coord=latitude_coord, **kwargs,
+    )
+
+    # Create the DataArray, preserve spatial metadata and mask the terrain.
+    longitude, latitude = terrain[longitude_coord], terrain[latitude_coord]
+    grid = create_darray(
+        grid_values, longitude.values, latitude.values, name=variable_name,
+        coord_name_x=longitude_coord, coord_name_y=latitude_coord,
+        dim_name_x=longitude.dims[0], dim_name_y=latitude.dims[0],
+    ).assign_coords(terrain.coords)
+    grid.attrs = {key: terrain.attrs[key] for key in ('crs', 'transform') if key in terrain.attrs}
+    grid.attrs.update(units='m/s', nodata=fill_value)
+    grid = mask_grid(grid, terrain, fill_value=fill_value)
+
+    # Exclude missing cells from the debug color scale.
+    if debug_results:
+        plot_data(grid.where(grid != fill_value), title='Interpolated grid' + (f' | {time}' if time is not None else ''),
+                  plot_block=False)
+    return grid
+# ----------------------------------------------------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------------------------------------------------
+# method to interpolate incoming radiation points
+@as_process(input_type='pandas', output_adapter={'data': {'method': 'fx_to_dict'}}, output_type='xarray')
+def exec_interpolate_points_incoming_radiation(
+        data: pd.DataFrame, terrain: xr.DataArray, time: pd.Timestamp = None, time_dim: str = 'time',
+        value_column: str = 'value', no_data_value: float = -9999.0, *, code=None,
+        variable_name: str = 'incoming_radiation', fill_value=None,
+        longitude_coord='longitude', latitude_coord='latitude',
+        flag_station: bool = False, station_id_name: str = 'station_id',
+        flag_background: bool = False, debug_data: Union[bool, str] = False, debug_results: bool = False, **kwargs):
+
+    # Select observations for the requested hour.
+    points = data if time is None else _select_by_time(data, pd.Timestamp(time), time_dim)
+    if points is None or points.empty:
+        return None
+
+    # Inspect the input table, station map or both before filtering.
+    if debug_data:
+        plot_points(
+            points, value_column=value_column, no_data_value=no_data_value,
+            longitude_column=kwargs.get('longitude_column', 'longitude'),
+            latitude_column=kwargs.get('latitude_column', 'latitude'),
+            view='both' if debug_data is True else debug_data, flag_background=flag_background,
+            flag_station=flag_station, station_id_name=station_id_name,
+            title=f'{variable_name} observations' + (f' | {time}' if time is not None else ''),
+        )
+
+    # Interpolate the station observations onto the terrain grid.
+    fill_value = no_data_value if fill_value is None else fill_value
+    grid_values = interpolate_points_incoming_radiation(
+        points, terrain, value_column=value_column, no_data_value=no_data_value, fill_value=fill_value,
+        longitude_coord=longitude_coord, latitude_coord=latitude_coord, **kwargs,
+    )
+
+    # Create the DataArray, preserve spatial metadata and mask the terrain.
+    longitude, latitude = terrain[longitude_coord], terrain[latitude_coord]
+    grid = create_darray(
+        grid_values, longitude.values, latitude.values, name=variable_name,
+        coord_name_x=longitude_coord, coord_name_y=latitude_coord,
+        dim_name_x=longitude.dims[0], dim_name_y=latitude.dims[0],
+    ).assign_coords(terrain.coords)
+    grid.attrs = {key: terrain.attrs[key] for key in ('crs', 'transform') if key in terrain.attrs}
+    grid.attrs.update(units='W/m²', nodata=fill_value)
+    grid = mask_grid(grid, terrain, fill_value=fill_value)
+
+    # Exclude missing cells from the debug color scale.
+    if debug_results:
+        plot_data(grid.where(grid != fill_value), title='Interpolated grid' + (f' | {time}' if time is not None else ''),
+                  plot_block=False)
+    return grid
+# ----------------------------------------------------------------------------------------------------------------------
+
+# ----------------------------------------------------------------------------------------------------------------------
 # helper ot select observation (based on time selecition)
 @with_logger(var_name='logger_stream')
 def _select_station_observations(

@@ -2,37 +2,30 @@
 """
 SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - WIND SPEED
 
-__date__ = '20261008
-__version__ = '1.1.0'
+__date__ = '20261229'
+__version__ = '1.2.1'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
      Andrea Libertino (andrea.libertino@cimafoundation.org)'
 __library__ = 'shybox'
 
 General command line:
-python app_converter_workflow_obs_point2grid_wind_speed_main.py -settings_file app_converter_workflow_obs_point2grid_wind_speed.json -time "YYYY-MM-DD HH:MM"
+python workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_wind_speed_main.py -settings_file workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_wind_speed.json -time "2026-11-29 13:00"
 
-Examples of environment variables declarations:
-TIME_RUN="2026-07-14 01:34";
-TIME_PERIOD=10;
+Example environment from the repository root:
+export DOMAIN_NAME=vda TIME_RUN="2026-11-29 13:00" TIME_PERIOD=1
+export TIME_START="$TIME_RUN" TIME_END="$TIME_RUN"
+export PATH_APP="$PWD" PYTHONPATH="$PWD:$PYTHONPATH"
+export PATH_GEO="$PWD/dset/case_study_vda/converter_hmc/geo"
+export PATH_SRC="$PWD/dset/case_study_vda/converter_hmc/data/weather_stations"
+export PATH_DST="$PWD/exec/maps" PATH_TMP="$PWD/exec/tmp"
+export PATH_LOG="$PWD/exec/log" PATH_REPORT="$PWD/exec/report"
 
-TIME_START='2026-07-13 22:00';
-TIME_END='2026-07-14 01:00';
-
-DOMAIN_NAME='<case>';
-PATH_GEO="$PWD/cases/${DOMAIN_NAME}/geo/";
-PATH_SRC="$PWD/cases/${DOMAIN_NAME}/data/weather_stations";
-PATH_DST="$PWD/run/${DOMAIN_NAME}/maps/";
-PATH_TMP="$PWD/run/${DOMAIN_NAME}/tmp/";
-PATH_LOG="$PWD/run/${DOMAIN_NAME}/log/";
-
-# Set env variables to use proj 8.0.0 or proj 6.0.0
-PROJ_DATA=$CONDA_PREFIX/share/proj;
-PROJ_LIB=
-
-Version(s):
-20261008 (1.1.0) --> Update code to the new orchestrator methods and structure
-20260901 (1.0.0) --> Beta release for shybox package
+# Version history
+# 1.2.1 (2026-12-29) Resolve the report filename using the effective run hour.
+# 1.2.0 (2026-12-28) Integrated run reports with single-source hourly wind speed conversion.
+# 1.1.0 (2026-10-08) Updated the workflow for the new orchestrator.
+# 1.0.0 (2026-09-01) First beta release of the wind speed converter in SHYBOX.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -46,6 +39,7 @@ from shybox.logging_toolkit.logging_handler import LoggingManager
 from shybox.config_toolkit.arguments_handler import ArgumentsManager
 from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
+from shybox.monitoring_toolkit import RunReport
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
 from shybox.processing_points_toolkit.lib_proc_interpolate_generic import exec_mask_grid, exec_set_null
@@ -58,10 +52,10 @@ from shybox.dataset_toolkit.dataset_handler_local import DataLocal
 # ----------------------------------------------------------------------------------------------------------------------
 # algorithm information
 project_name = 'shybox'
-alg_name = 'Workflow for converting data points to grid configuration'
+alg_name = 'Wind speed point-to-grid conversion'
 alg_type = 'Package'
-alg_version = '1.0.0'
-alg_release = '2026-09-01'
+alg_version = '1.2.1'
+alg_release = '2026-12-29'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -74,9 +68,12 @@ def main(view_table: bool = False):
     alg_args_obj = ArgumentsManager(
         handlers=['stream'],
         settings_folder=os.path.dirname(os.path.realpath(__file__)))
-    alg_args_file, alg_args_time = alg_args_obj.get()
+    args = alg_args_obj.get_options(
+        alg_name, with_time=True,
+        options={'-f': {'dest': 'force', 'action': 'store_true', 'help': 'Repeat a completed conversion.'}})
+    alg_args_file, alg_args_time = args.settings_file, args.time
 
-    # crete configuration object
+    # create configuration object
     alg_cfg_obj = ConfigManager.from_source(
         src=alg_args_file,
         root_key="configuration",
@@ -95,6 +92,24 @@ def main(view_table: bool = False):
     # view application section
     alg_cfg_obj.view(section=alg_cfg_application, table_name='application [cfg info]', table_print=True)
 
+    # get monitoring section
+    alg_cfg_monitoring = alg_cfg_obj.get_section(section='monitoring', update_by_lut=False) or {}
+    # Apply the command-line run hour to the report as well.
+    if alg_args_time is not None:
+        report_time = pd.Timestamp(alg_args_time)
+        alg_cfg_obj.update_lut_using_extra_tags(
+            extra_tags={'time_report': report_time, 'file_time_report': report_time}, overwrite=True)
+    # fill monitoring section
+    alg_cfg_monitoring = alg_cfg_obj.fill_obj_from_lut(
+        section=alg_cfg_monitoring,
+        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_report'),
+    )
+    # get monitoring options
+    alg_opts_monitoring = alg_cfg_monitoring.get('report')
+
+    # view monitoring section
+    alg_cfg_obj.view(section=alg_cfg_monitoring, table_name='monitoring', table_print=True)
+
     # get workflow section
     alg_cfg_workflow = alg_cfg_obj.get_section(section='workflow')
     # view workflow section
@@ -104,19 +119,11 @@ def main(view_table: bool = False):
     # ------------------------------------------------------------------------------------------------------------------
     ## LOGGING MANAGEMENT
     # get application logging
-    alg_app_log = alg_cfg_obj.get_application("log", root_key=None)
-    # fill application logging
-    alg_app_log = alg_app_log.resolved(
-        time_values=None,  # no fill_section_with_times
-        when=None,  # no LUT time resolution
-        strict=False,
-        resolve_time_placeholders=False,  # do NOT turn time_* into strftime strings
-        expand_env=True,  # BUT expand $HOME, $RUN, ...
-        env_extra=None,  # or {"RUN": "base"} etc
-        validate_result=False,  # or True + allow_placeholders=True if needed
-        validate_allow_placeholders=True,
-        validate_allow_none=False,
-    )
+    alg_app_log = alg_cfg_obj.get_section(section='log', convert_none_to_nan=False)
+    # fill application logging defaults
+    alg_app_log = alg_cfg_obj.fill_section_by_default(
+        alg_app_log,
+        {'file_name': 'converter_point2grid_wind_speed.txt'}, fill_method='method-by_tmp')
     # view application logging
     alg_cfg_obj.view(section=alg_app_log, table_name='application [cfg application logging]', table_print=view_table)
 
@@ -152,6 +159,8 @@ def main(view_table: bool = False):
     # ------------------------------------------------------------------------------------------------------------------
     ## TIME MANAGEMENT
     # create time object (time_priority: bounds, run or period)
+    if alg_args_time is not None:
+        alg_cfg_obj.update_lut_using_extra_tags(extra_tags={'time_run': alg_args_time}, overwrite=True)
     alg_cfg_time = TimeManager.from_config(
         alg_cfg_obj, start_days_before=1,
         time_priority='bounds', time_ref='time_run',
@@ -163,23 +172,12 @@ def main(view_table: bool = False):
     alg_cfg_time.view(table_name='time', table_print=view_table)
     # get reference time
     alg_reference_time = alg_cfg_time.time_run
-
-    # update the applications obj
-    alg_cfg_application = alg_cfg_obj.fill_section_with_times(
-        alg_cfg_application,
-        time_values={
-            'path_dynamic_source': alg_reference_time, 'path_time_source': alg_reference_time,
-            'path_dynamic_destination': alg_reference_time, 'path_time_destination': alg_reference_time}
-    )
-
-    # view application section
-    alg_cfg_obj.view(section=alg_cfg_application, table_name='application [time info]', table_print=True)
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
     ## STATIC DATASETS MANAGEMENT
     # geographical grid
-    geo_grid = DataLocal(
+    geo_reference = DataLocal(
         path=alg_cfg_application['static_data']['terrain']['path'],
         data_role='auxiliary',
         file_name=alg_cfg_application['static_data']['terrain']['file_name'],
@@ -192,65 +190,18 @@ def main(view_table: bool = False):
         time_signature=None, time_direction=None,
         logger=logging_handle, message=False, tag='geo - grid reference'
     )
-
-    # weather stations registry
-    registry_ws = DataLocal(
-        path=alg_cfg_application['static_data']['registry_weather_stations']['path'],
-        file_name=alg_cfg_application['static_data']['registry_weather_stations']['file_name'],
-        data_layout='points', data_mandatory=False, data_role='auxiliary',
-        file_type='points_registry', file_format='ascii', file_mode='local', file_workflow='GEO',
-        file_args={
-            'sep':',', 'col_reference': 'tag',
-            'lut_map': alg_cfg_application['static_data']['registry_weather_stations']['lut_map'],
-            'lut_type': alg_cfg_application['static_data']['registry_weather_stations']['lut_type']
-        },
-        file_variable='registry_ws', file_io='input',
-        variable_template={
-            "dims_point": {"x": "fields", "y": "sections"},
-            "vars_point": {"registry_ws": "registry_ws"}
-        },
-        time_signature=None, time_direction=None,
-        logger=logging_handle, message=False, tag='geo - registry reference'
-    )
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
     ## DYNAMIC DATASETS MANAGEMENT
-    # source point codes handler
-    source_point_code = DataLocal(
-        path=alg_cfg_application['dynamic_data_src']['code']['path'],
-        file_name=alg_cfg_application['dynamic_data_src']['code']['file_name'],
-        data_layout='points', data_mandatory=False, data_role='data',
-        file_deps={'registry': registry_ws},
-        file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='WIND_SPEED_DATA_C', file_workflow='WIND_SPEED_WORKFLOW', file_io='input',
-        file_args={
-            'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
-            'columns': {
-                'code': 'code',
-                'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
-                'station_id': 'station_id', 'station_name': 'station_name',
-                'network': 'network', 'alert_area': 'alert_area',
-                'is_heated': 'is_heated', 'is_ott': 'is_ott', 'unit': 'unit', }
-        },
-        variable_template={
-            "dims_data": {"x": "data", "y": "weather_stations"},
-            "vars_data": {"WIND_SPEED_CODE": "wind_speed_code"}
-        },
-        time_signature='period',
-        time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
-        time_freq='h', time_direction='forward',
-        logger=logging_handle, message=False, tag='source datasets - point codes'
-    )
-
     # source point data handler
-    source_point_data = DataLocal(
-        path=alg_cfg_application['dynamic_data_src']['data']['path'],
-        file_name=alg_cfg_application['dynamic_data_src']['data']['file_name'],
+    source_data = DataLocal(
+        path=alg_cfg_application['dynamic_data_src']['path'],
+        file_name=alg_cfg_application['dynamic_data_src']['file_name'],
         data_layout='points', data_mandatory=False, data_role='data',
-        file_deps={'registry': registry_ws},
+        file_deps=None,
         file_type='points_2d', file_format='ascii', file_mode='local',
-        file_variable='WIND_SPEED_DATA_V', file_workflow='WIND_SPEED_WORKFLOW', file_io='input',
+        file_variable='WIND_SPEED_POINTS', file_workflow='WIND_SPEED_WORKFLOW', file_io='input',
         file_args={
             'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
             'columns': {
@@ -264,14 +215,14 @@ def main(view_table: bool = False):
             "dims_data": {"x": "data", "y": "weather_stations"},
             "vars_data": {"WIND_SPEED_VALUE": "wind_speed_value"}
         },
-        time_signature='period',
+        time_signature='step',
         time_reference=alg_reference_time, time_period=alg_cfg_time.time_period,
-        time_freq='h', time_direction='forward',
+        time_freq='h', time_direction='current',
         logger=logging_handle, message=False, tag='source datasets - point values'
     )
 
     # destination grid data handler
-    destination_grid_obj = DataLocal(
+    destination_data = DataLocal(
         path=alg_cfg_application['dynamic_data_dst']['path'],
         file_name=alg_cfg_application['dynamic_data_dst']['file_name'],
         data_layout='grid', data_role='data',
@@ -292,21 +243,67 @@ def main(view_table: bool = False):
 
     # ------------------------------------------------------------------------------------------------------------------
     ## ORCHESTRATOR MANAGEMENT
-    # orchestrator settings
-    orc_process = Orchestrator.configure(
-        data_package_in={
-            'WIND_SPEED_DATA_V': source_point_data,
-            'WIND_SPEED_DATA_C': source_point_code
-        },
-        data_package_out={'WIND_SPEED_GRID': destination_grid_obj},
-        data_ref={'terrain': geo_grid},
-        priority=['WIND_SPEED_WORKFLOW'],
-        configuration=alg_cfg_workflow,
-        tag_orchestrator='points_to_grid_wind_speed', tag_logger='OrchestratorPoints',
-        logger=logging_handle
-    )
-    # orchestrator exec
-    orc_process.run(time=pd.date_range(start=alg_cfg_time.time_start, end=alg_cfg_time.time_end, freq='h'),)
+    times = pd.date_range(start=alg_cfg_time.time_start, end=alg_cfg_time.time_end, freq='h')
+    if times.empty:
+        raise ValueError('The wind speed conversion window is empty.')
+
+    # method to wrap the application
+    def wrap():
+
+        # orchestrator settings
+        orc_process = Orchestrator.configure(
+            data_package_in={'points_wind_speed': source_data},
+            data_package_out={'grid_wind_speed': destination_data},
+            data_ref={'terrain': geo_reference},
+            priority=['WIND_SPEED_WORKFLOW'],
+            configuration=alg_cfg_workflow,
+            tag_orchestrator='points_to_grid_wind_speed', tag_logger='OrchestratorPoints',
+            logger=logging_handle
+        )
+        orc_process.run(time=times)
+
+    # check report/run execution
+    if alg_opts_monitoring and '{path_report}' in alg_opts_monitoring.get('path', ''):
+        logging_handle.warning('PATH_REPORT is unset. Running without a conversion report.')
+        alg_opts_monitoring = None
+    if alg_opts_monitoring is None:
+        wrap()
+    else:
+
+        # check force flag
+        if args.force:
+            alg_opts_monitoring['force'] = True
+
+        # initialize report
+        report = RunReport(run_time=alg_reference_time, **alg_opts_monitoring)
+        # update variable(s)
+        report.variables.update(time_start=times[0].isoformat(), time_end=times[-1].isoformat())
+
+        # organize expected inputs
+        src_geo = [geo_reference.get_key(alg_reference_time)]
+        src_variable = [source_data.get_key(step) for step in times]
+        src_datasets = src_geo + src_variable
+        # organize expected outputs
+        dst_datasets = [destination_data.get_key(step) for step in times]
+
+        # open report
+        if report.open(input_files=src_datasets):
+            # run application
+            try:
+                wrap()
+            except BaseException as exc:
+                report.close(error=exc)
+                raise
+            # close report
+            record = report.close(output_files=dst_datasets)
+        else:
+            record = report.record
+            logging_handle.info('Skipped wind speed conversion (%s)', record['execution'])
+
+        # check execution
+        if record['execution'] not in ('done', 'running'):
+            logging_handle.error('%s: %s', record['execution'], record['missing_files'])
+            return 1
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -327,5 +324,5 @@ def main(view_table: bool = False):
 # ----------------------------------------------------------------------------------------------------------------------
 # call script from external library
 if __name__ == "__main__":
-    main(view_table=True)
+    raise SystemExit(main(view_table=True))
 # ----------------------------------------------------------------------------------------------------------------------

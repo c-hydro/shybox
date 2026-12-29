@@ -78,74 +78,13 @@ Datasets
    updating and S3M Italy Water forcing converters, and the HMC ET and RT
    domain mergers. The Flood-PROOFS ICON converter uses the current adapter.
 
-Conversion applications
-~~~~~~~~~~~~~~~~~~~~~~~~
+Choose an application by input and output
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The converters in ``workflow/dataset/convert/`` adapt source products to the
-grid, time-series and variable layouts expected by downstream workflows.
-
-.. list-table:: Dataset conversion applications
-   :header-rows: 1
-   :widths: 37 35 28
-
-   * - Application
-     - Operation
-     - Example settings
-   * - ``nwp/app_converter_workflow_hmc_destine_icon.py``
-     - Convert DESTINE ICON forecasts to HMC grid forcing.
-     - ``nwp/app_converter_workflow_hmc_destine_icon.json``
-   * - ``nwp/app_converter_workflow_hmc_destine_ifs.py``
-     - Convert DESTINE IFS forecast fields to HMC grid forcing.
-     - ``nwp/app_converter_workflow_hmc_destine_ifs.json``
-   * - ``nwp/app_converter_workflow_hmc_fp_icon.py``
-     - Convert Flood-PROOFS ICON inputs to HMC grid forcing for the selected case.
-     - ``nwp/app_converter_workflow_hmc_fp_icon.json``
-   * - ``hmc/app_converter_workflow_hmc_grid2ts_main.py``
-     - Extract grid fields at configured sections or points into time series.
-     - ``hmc/app_converter_workflow_hmc_grid2ts_marche.json``
-   * - ``hmc/app_converter_workflow_hmc_itwater_forcing.py``
-     - Prepare HMC forcing from the Italy Water input layout.
-     - ``hmc/app_converter_workflow_hmc_itwater_forcing.json``
-   * - ``hmc/app_converter_workflow_hmc_itwater_updating.py``
-     - Prepare HMC state/update fields from Italy Water inputs.
-     - ``hmc/app_converter_workflow_hmc_itwater_updating.json``
-   * - ``hmc/app_converter_workflow_hmc_iwrn.py``
-     - Convert IWRN input products into HMC-compatible forcing.
-     - ``hmc/app_converter_workflow_hmc_iwrn.json``
-   * - ``s3m/app_converter_workflow_s3m_itwater_forcing.py``
-     - Prepare S3M forcing from the Italy Water input layout.
-     - ``s3m/app_converter_workflow_s3m_itwater_forcing.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_rain_main.py``
-     - Interpolate point rainfall observations to a grid.
-     - ``obs/app_converter_workflow_obs_point2grid_rain.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_airt_main.py``
-     - Interpolate point air-temperature observations to a grid.
-     - ``obs/app_converter_workflow_obs_point2grid_airt.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_hs_main.py``
-     - Interpolate point snow-height observations to a grid.
-     - ``obs/app_converter_workflow_obs_point2grid_hs.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_relative_humidity_main.py``
-     - Interpolate station relative humidity onto the terrain grid.
-     - ``obs/app_converter_workflow_obs_point2grid_relative_humidity.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_wind_speed_main.py``
-     - Interpolate station wind speed onto the terrain grid.
-     - ``obs/app_converter_workflow_obs_point2grid_wind_speed.json``
-   * - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation_main.py``
-     - Interpolate station incoming radiation onto the terrain grid.
-     - ``obs/app_converter_workflow_obs_point2grid_incoming_radiation.json``
-   * - ``obs/app_converter_workflow_obs_point2ts_main.py``
-     - Convert point observations to section/time-series products.
-     - ``obs/app_converter_workflow_obs_point2ts_marche.json``; ``obs/app_converter_workflow_obs_point2ts_po.json``
-
-Paths in this table are relative to ``workflow/dataset/convert/``.
-Use ``obs/`` for station observations and ``nwp/`` for forecast products.
-The ``hmc/`` and ``s3m/`` directories contain model-specific conversions.
-
-For operational ICON/IFS workflows, validate source cycles, coordinate names,
-units and output periods against the model inputs. Point interpolation settings
-also define station metadata, interpolation limits and the target reference
-grid. Do not reuse one domain's paths for another domain without checking its
-registry and geometry.
+Use the :doc:`dataset application guide <dataset/index>` for runnable commands
+and downloadable JSON settings. Start with :doc:`dataset/obs` for station
+interpolation, :doc:`dataset/nwp` for forecasts, :doc:`dataset/hmc` for HMC
+forcing and section extraction, or :doc:`dataset/s3m` for snow model inputs.
 
 Rainfall from stations to maps
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -252,16 +191,6 @@ See :doc:`dataset_execution`, :doc:`dataset_planning` and :doc:`dataset_modes`
 for the supported HMC/S3M dataset runners, deterministic/probabilistic
 separation, time planning and member output checks.
 
-Monitoring
-----------
-
-In ``workflow/monitoring/``, start with ``app_monitoring_main_example.py``
-for execution records and ``app_monitoring_memory_example.py`` for resource
-samples. Use ``app_monitoring_status_demo.py`` for status transitions.
-The ruler examples are ``app_monitoring_ruler_demo.py`` and
-``app_monitoring_ruler_example.py``, with ``app_monitoring_ruler_workload.py``
-as the workload. See :doc:`monitoring` for record formats and usage.
-
 .. _geography-and-output-analysis:
 
 Geo
@@ -337,19 +266,26 @@ runner; do not expose it as an operational service. Use the current
 Monitoring
 ----------
 
+Use ``workflow/monitoring/app_monitoring_report_writer.py`` to create
+reports and ``app_monitoring_report_reader.py`` to inspect them.
+The :doc:`point-to-grid guide <dataset/obs>` explains how the converters use
+the same report format.
+
 The monitoring examples are grouped under ``workflow/monitoring/``:
 
-* ``app_monitoring_main_example.py`` demonstrates start/heartbeat/finish
+* ``app_monitoring_lifecycle_example.py`` demonstrates start/heartbeat/finish
   lifecycle records.
 * ``app_monitoring_memory_example.py`` samples configured process and host CPU
   and RAM and can make a RAM plot.
+* ``app_monitoring_memory_workload.py`` allocates a test buffer and records
+  its own memory usage before, during and after the allocation.
 * ``app_monitoring_status_demo.py`` creates synthetic run states for Hydrapp;
   ``--resources`` also samples the demo process.
-* ``app_monitoring_ruler_example.py`` runs the native Ruler report on configured
+* ``app_monitoring_system_example.py`` runs the system report on configured
   processes and resources.
-* ``app_monitoring_ruler_demo.py`` creates bounded sample data for the native
-  Ruler report.
-* ``app_monitoring_ruler_workload.py`` provides the bounded process workload
+* ``app_monitoring_system_demo.py`` creates bounded sample data for the native
+  system report.
+* ``app_monitoring_system_workload.py`` provides the bounded process workload
   used by monitoring examples.
 
 Commands and JSON examples are in :doc:`monitoring`. Hydrapp is the current

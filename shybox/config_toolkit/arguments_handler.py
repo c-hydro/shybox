@@ -95,6 +95,22 @@ class ArgumentsManager:
         else:
             return settings_file, settings_time
 
+    def get_options(self, description, *, argv=None, default_settings=None,
+                    options=None, with_time=False):
+        """Parse typed application options while keeping get()'s tuple API unchanged."""
+        parser = argparse.ArgumentParser(description=description)
+        parser.add_argument('-settings_file', '--config', dest='settings_file',
+                            required=default_settings is None, default=default_settings,
+                            help='Path to the settings JSON file.')
+        if with_time:
+            parser.add_argument('-time', '--time', help='Reference time for report names.')
+        for name, spec in (options or {}).items():
+            parser.add_argument(name, **spec)
+        args = parser.parse_args(argv)
+        if not os.path.isfile(args.settings_file):
+            args.settings_file = self._resolve_path(args.settings_file)
+        return args
+
     # method to resolve path (in different scenarios)
     def _resolve_path(self, path: str) -> str:
 

@@ -2,39 +2,28 @@
 """
 SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - RAIN
 
-__date__ = '20261008'
-__version__ = '1.0.0'
+__date__ = '20261229'
+__version__ = '1.1.0'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
      Andrea Libertino (andrea.libertino@cimafoundation.org),'
 __library__ = 'shybox'
 
 General command line:
-python app_workflow_main.py -settings_file configuration.json -time "YYYY-MM-DD HH:MM"
+python workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain_main.py -settings_file workflow/dataset/convert/obs/app_converter_workflow_obs_point2grid_rain.json -time "2026-11-29 13:00"
 
-Examples of environment variables declarations:
-# time info
-TIME_RUN="2026-11-29 13:00";
-TIME_PERIOD=1;
-TIME_FREQUENCY='h'
-TIME_START='2026-11-29 13:00'
-TIME_END='2026-11-29 13:00';
-# domain info
-DOMAIN_NAME='vda';
+Example environment from the repository root:
+export DOMAIN_NAME=vda TIME_RUN="2026-11-29 13:00" TIME_PERIOD=1
+export TIME_START="$TIME_RUN" TIME_END="$TIME_RUN"
+export PATH_APP="$PWD" PYTHONPATH="$PWD:$PYTHONPATH"
+export PATH_GEO="$PWD/dset/case_study_vda/converter_hmc/geo"
+export PATH_SRC="$PWD/dset/case_study_vda/converter_hmc/data/weather_stations"
+export PATH_DST="$PWD/exec/maps" PATH_TMP="$PWD/exec/tmp"
+export PATH_LOG="$PWD/exec/log" PATH_REPORT="$PWD/exec/report"
 
-# path(s) data
-PATH_GEO='$HOME/shybox/dset/case_study_vda/converter_hmc/geo/';
-PATH_SRC='$HOME/shybox/dset/case_study_vda/converter_hmc/data/weather_stations';
-PATH_DST='$HOME/shybox/dset/case_study_vda/converter_hmc/data/maps/';
-PATH_TMP=$HOME/Desktop/shybox/exec/case_study_vda/converter_hmc/tmp/;
-PATH_LOG=$HOME/Desktop/shybox/exec/case_study_vda/converter_hmc/log/;
-
-# path(s) libraries
-PROJ_DATA=$CONDA_PREFIX/share/proj;
-PROJ_LIB=;
-
-Version(s):
-20261015 (1.0.0) --> Beta release for shybox package
+# Version history
+# 1.1.0 (2026-12-29) Add optional run reports for point-to-grid conversion.
+# 1.0.0 (2026-10-15) First release of the rain converter application in SHYBOX.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -48,6 +37,7 @@ from shybox.logging_toolkit.logging_handler import LoggingManager
 from shybox.config_toolkit.arguments_handler import ArgumentsManager
 from shybox.config_toolkit.config_handler import ConfigManager
 from shybox.time_toolkit.time_handler import TimeManager
+from shybox.monitoring_toolkit import RunReport
 
 # fx imported in the PROCESSES (will be used in the global variables PROCESSES) --> DO NOT REMOVE
 from shybox.processing_points_toolkit.points_to_grid_adapter import exec_interpolate_points_rain
@@ -61,8 +51,8 @@ from shybox.dataset_toolkit.dataset_handler_local import DataLocal
 project_name = 'shybox'
 alg_name = 'Workflow for converting data points to grid configuration'
 alg_type = 'Package'
-alg_version = '1.0.0'
-alg_release = '2026-10-08'
+alg_version = '1.1.0'
+alg_release = '2026-12-29'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -75,7 +65,10 @@ def main(view_table: bool = False):
     alg_args_obj = ArgumentsManager(
         handlers=['stream'],
         settings_folder=os.path.dirname(os.path.realpath(__file__)))
-    alg_args_file, alg_args_time = alg_args_obj.get()
+    args = alg_args_obj.get_options(
+        alg_name, with_time=True,
+        options={'-f': {'dest': 'force', 'action': 'store_true', 'help': 'Repeat a completed conversion.'}})
+    alg_args_file, alg_args_time = args.settings_file, args.time
 
     # crete configuration object
     alg_cfg_obj = ConfigManager.from_source(
@@ -95,6 +88,24 @@ def main(view_table: bool = False):
     )
     # view application section
     alg_cfg_obj.view(section=alg_cfg_application, table_name='application [cfg info]', table_print=True)
+
+    # get monitoring section
+    alg_cfg_monitoring = alg_cfg_obj.get_section(section='monitoring', update_by_lut=False) or {}
+    # Apply the command-line run hour to the report as well.
+    if alg_args_time is not None:
+        report_time = pd.Timestamp(alg_args_time)
+        alg_cfg_obj.update_lut_using_extra_tags(
+            extra_tags={'time_report': report_time, 'file_time_report': report_time}, overwrite=True)
+    # fill monitoring section
+    alg_cfg_monitoring = alg_cfg_obj.fill_obj_from_lut(
+        section=alg_cfg_monitoring,
+        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_report'),
+    )
+    # get monitoring options
+    alg_opts_monitoring = alg_cfg_monitoring.get('report')
+
+    # view monitoring section
+    alg_cfg_obj.view(section=alg_cfg_monitoring, table_name='monitoring', table_print=True)
 
     # get workflow section
     alg_cfg_workflow = alg_cfg_obj.get_section(section='workflow')
@@ -153,6 +164,8 @@ def main(view_table: bool = False):
     # ------------------------------------------------------------------------------------------------------------------
     ## TIME MANAGEMENT
     # create time object (time_priority: bounds, run or period)
+    if alg_args_time is not None:
+        alg_cfg_obj.update_lut_using_extra_tags(extra_tags={'time_run': alg_args_time}, overwrite=True)
     alg_cfg_time = TimeManager.from_config(
         alg_cfg_obj, start_days_before=1,
         time_priority='bounds', time_ref='time_run',
@@ -219,7 +232,7 @@ def main(view_table: bool = False):
         file_args={
             'delimiter': ';', 'time_format': '%Y-%m-%d %H:%M:%S',
             'columns': {
-                'value': 'data', 'code': 'code', 'time': 'time',
+                'value': 'data',
                 'longitude': 'longitude', 'latitude': 'latitude', 'altitude': 'altitude',
                 'station_id': 'station_id', 'station_name': 'station_name',
                 'network': 'network', 'alert_area': 'alert_area',
@@ -255,18 +268,68 @@ def main(view_table: bool = False):
 
     # ------------------------------------------------------------------------------------------------------------------
     ## ORCHESTRATOR MANAGEMENT
-    # orchestrator settings
-    orc_process = Orchestrator.configure(
-        data_package_in={'points_rain': source_data},
-        data_package_out={'grid_rain': destination_data},
-        data_ref={'ref': geo_reference},
-        priority=None,
-        configuration=alg_cfg_workflow,
-        tag_orchestrator='points_to_grid_rain', tag_logger='OrchestratorPoints',
-        logger=logging_handle
-    )
-    # orchestrator exec
-    orc_process.run(time=pd.date_range(start=alg_cfg_time.time_start, end=alg_cfg_time.time_end, freq='h'),)
+    times = pd.date_range(start=alg_cfg_time.time_start, end=alg_cfg_time.time_end, freq='h')
+    if times.empty:
+        raise ValueError('The rain conversion window is empty.')
+
+    # method to wrap the application
+    def wrap():
+
+        # orchestrator settings
+        orc_process = Orchestrator.configure(
+            data_package_in={'points_rain': source_data},
+            data_package_out={'grid_rain': destination_data},
+            data_ref={'ref': geo_reference},
+            priority=None,
+            configuration=alg_cfg_workflow,
+            tag_orchestrator='points_to_grid_rain', tag_logger='OrchestratorPoints',
+            logger=logging_handle
+        )
+        # orchestrator exec
+        orc_process.run(time=times)
+
+    # check report/run execution
+    if alg_opts_monitoring and '{path_report}' in alg_opts_monitoring.get('path', ''):
+        logging_handle.warning('PATH_REPORT is unset. Running without a conversion report.')
+        alg_opts_monitoring = None
+    if alg_opts_monitoring is None:
+        wrap()
+    else:
+
+        # check force flag
+        if args.force:
+            alg_opts_monitoring['force'] = True
+
+        # initialize report
+        report = RunReport(run_time=alg_reference_time, **alg_opts_monitoring)
+        # update variable(s)
+        report.variables.update(time_start=times[0].isoformat(), time_end=times[-1].isoformat())
+
+        # organize expected inputs
+        src_geo = [geo_reference.get_key(alg_reference_time)]
+        src_variable = [source_data.get_key(step) for step in times]
+        src_datasets = src_geo + src_variable
+        # organize expected outputs
+        dst_datasets = [destination_data.get_key(step) for step in times]
+
+        # open report
+        if report.open(input_files=src_datasets):
+            # run application
+            try:
+                wrap()
+            except BaseException as exc:
+                report.close(error=exc)
+                raise
+            # close report
+            record = report.close(output_files=dst_datasets)
+        else:
+            record = report.record
+            logging_handle.info('Skipped rain conversion (%s)', record['execution'])
+
+        # check execution
+        if record['execution'] not in ('done', 'running'):
+            logging_handle.error('%s: %s', record['execution'], record['missing_files'])
+            return 1
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -287,5 +350,5 @@ def main(view_table: bool = False):
 # ----------------------------------------------------------------------------------------------------------------------
 # call script from external library
 if __name__ == "__main__":
-    main(view_table=True)
+    raise SystemExit(main(view_table=True))
 # ----------------------------------------------------------------------------------------------------------------------

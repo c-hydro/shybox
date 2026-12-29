@@ -44,6 +44,7 @@ release. The unfinished composer is documented separately as an archived design.
    :caption: Applications and workflows
 
    applications
+   dataset/index
    runner_workflows
    results
    training

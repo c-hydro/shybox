@@ -3,8 +3,13 @@ Library Features:
 
 Name:          lib_utils_debug
 Author(s):     Fabio Delogu (fabio.delogu@cimafoundation.org)
-Date:          '20260123'
-Version:       '1.1.0'
+Date:          '20261229'
+Version:       '1.2.0'
+
+# Version history
+# 1.2.0 (2026-12-29) Add station tables and maps with optional station labels and OpenStreetMap tiles.
+# 1.1.0 (2026-01-23) Update debugging utilities.
+# 1.0.0 (2025-01-23) First release of the lib_utils_debug library in SHYBOX.
 """
 # ----------------------------------------------------------------------------------------------------------------------
 # libraries
@@ -16,6 +21,7 @@ import shelve
 import pickle
 import os
 import numpy as np
+import pandas as pd
 import xarray as xr
 import matplotlib.pyplot as plt
 
@@ -73,6 +79,136 @@ def read_workspace_vars(file_name):
         file_dict[key] = file_handle[key]
     file_handle.close()
     return file_dict
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# method to load a visible OpenStreetMap tile and reuse it for seven days
+def _osm_tile(zoom, column, row):
+    import io
+    import time
+    from pathlib import Path
+    from urllib.request import Request, urlopen
+    from matplotlib import get_cachedir
+
+    cache = Path(get_cachedir()) / 'shybox-osm'
+    path = cache / f'{zoom}-{column}-{row}.png'
+    if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
+        return plt.imread(path)
+
+    request = Request(f'https://tile.openstreetmap.org/{zoom}/{column}/{row}.png',
+                      headers={'User-Agent': 'SHYBOX-station-view (https://github.com/c-hydro/shybox)'})
+    with urlopen(request, timeout=4) as response:
+        content = response.read()
+    image = plt.imread(io.BytesIO(content), format='png')
+    cache.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    return image
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# method to align station coordinates with OpenStreetMap tiles
+def _osm_background(ax, longitude, latitude):
+    """Draw the visible tiles and return Web Mercator northings in degree-scaled units."""
+    if np.any(np.abs(longitude) > 180) or np.any(np.abs(latitude) > 85.05112878):
+        raise ValueError('Station coordinates are outside the Web Mercator domain.')
+    northing = np.degrees(np.arcsinh(np.tan(np.radians(latitude))))
+
+    # Fit a square viewport around the stations, with a minimum span for single points.
+    span = min(360, max(0.05, np.ptp(longitude), np.ptp(northing)) * 1.25)
+    west = np.clip((longitude.min() + longitude.max() - span) / 2, -180, 180 - span)
+    south = np.clip((northing.min() + northing.max() - span) / 2, -180, 180 - span)
+    zoom = int(np.floor(np.log2(720 / span)))
+    width = 360 / (2 ** zoom)
+
+    # Fetch at most three tiles per axis before modifying the plot.
+    tiles = []
+    for col in range(int((west + 180) / width), min(2 ** zoom, int(np.ceil((west + span + 180) / width)))):
+        for row in range(max(0, int((180 - south - span) / width)), int(np.ceil((180 - south) / width))):
+            left, top = col * width - 180, 180 - row * width
+            tiles.append((_osm_tile(zoom, col, row), (left, left + width, top - width, top)))
+
+    for image, extent in tiles:
+        ax.imshow(image, extent=extent, origin='upper', alpha=0.8, zorder=0)
+    ax.set(xlim=(west, west + span), ylim=(south, south + span))
+    ax.yaxis.set_major_formatter(lambda y, _: f'{np.degrees(np.arctan(np.sinh(np.radians(y)))):.5f}°')
+    ax.text(0.99, 0.01, '© OpenStreetMap contributors | openstreetmap.org/copyright',
+            transform=ax.transAxes, ha='right', va='bottom', fontsize=8, zorder=5,
+            bbox=dict(facecolor='white', edgecolor='none', alpha=0.9))
+    return northing
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# method to inspect station observations before interpolation
+def plot_points(data: pd.DataFrame, *, value_column='value', longitude_column='longitude',
+                latitude_column='latitude', no_data_value=-9999, view='both', title=None,
+                cmap='viridis', plot_block=False, flag_background: bool = False,
+                flag_station: bool = False, station_id_name: str = 'station_id'):
+    """Show raw station rows and/or a coordinate map of finite, non-missing values.
+
+    Use view='table', 'map' or 'both'. The table previews up to 20 rows, including
+    missing readings. Maps with up to 40 stations also label each point.
+    Set flag_station=True to label points with station IDs alongside readings.
+    Use station_id_name to select another column such as station_name.
+    Set flag_background=True to fetch OpenStreetMap tiles for WGS84 coordinates.
+    Table-only views and the default station map require no network access.
+    """
+    if view not in ('table', 'map', 'both'):
+        raise ValueError("Station view must be 'table', 'map' or 'both'.")
+    if data.empty:
+        return None
+
+    columns = [longitude_column, latitude_column, value_column]
+    stations = data[station_id_name].to_numpy() if station_id_name in data else None
+    if stations is None and station_id_name in data.index.names:
+        stations = data.index.get_level_values(station_id_name).to_numpy()
+    count = 2 if view == 'both' else 1
+    fig, axes = plt.subplots(1, count, figsize=(7 * count, 6), squeeze=False, constrained_layout=True)
+    fig.suptitle(title or 'Station observations')
+
+    # Keep raw values visible so missing or malformed observations can be inspected.
+    if view in ('table', 'both'):
+        ax = axes[0, 0]
+        preview = data[columns].head(20).copy()
+        preview.insert(0, 'Station', stations[:20] if stations is not None
+                       else data.index[:20].astype(str))
+        ax.axis('off')
+        ax.set_title(f'Showing {len(preview)} of {len(data)} observations')
+        ax.table(cellText=preview.astype(str).values, colLabels=preview.columns, loc='center',
+                 bbox=[0, 1 - (len(preview) + 1) / 22, 1, (len(preview) + 1) / 22])
+
+    # Plot input readings before variable-specific range checks.
+    if view in ('map', 'both'):
+        ax = axes[0, -1]
+        rows = data[columns].apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float, na_value=np.nan)
+        valid = np.isfinite(rows).all(axis=1)
+        if no_data_value is not None:
+            valid &= rows[:, 2] != no_data_value
+        x, y, values = rows[valid].T
+        ax.set(xlabel=longitude_column, ylabel=latitude_column, title=f'{len(values)} mapped observations')
+        ax.grid(alpha=0.25)
+        if len(values):
+            if flag_background:
+                try:
+                    y = _osm_background(ax, x, y)
+                except (OSError, ValueError, SyntaxError) as error:
+                    logging.getLogger(__name__).warning('OpenStreetMap background unavailable: %s', error)
+            points = ax.scatter(x, y, c=values, cmap=cmap, edgecolors='black', linewidths=0.5)
+            fig.colorbar(points, ax=ax, label=value_column)
+            if len(values) <= 40:
+                labels = stations[valid] if flag_station and stations is not None else None
+                for i, (lon, lat, value) in enumerate(zip(x, y, values)):
+                    label = f'{value:g}'
+                    if labels is not None and pd.notna(labels[i]):
+                        label = f'{labels[i]}  {label}'
+                    ax.annotate(label, (lon, lat), xytext=(4, 4), textcoords='offset points')
+        else:
+            ax.text(0.5, 0.5, 'No valid coordinates and values', ha='center', transform=ax.transAxes)
+
+    plt.show(block=plot_block)
+    if not plot_block:
+        plt.pause(0.2)
+    return fig
 # ----------------------------------------------------------------------------------------------------------------------
 
 

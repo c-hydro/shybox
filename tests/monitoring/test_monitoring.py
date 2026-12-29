@@ -6,10 +6,9 @@ import tempfile
 import time
 import unittest
 from datetime import timedelta
-from unittest.mock import patch
 
-from shybox.monitoring_toolkit.execution import RunMonitor, MonitoringCatalog, inspect_legacy_run, read_status
-from shybox.monitoring_toolkit.common.io import utc_now, write_status
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import RunMonitor, MonitoringCatalog, inspect_legacy_run, read_status
+from shybox.monitoring_toolkit.lib_monitoring_common import utc_now, write_status
 
 
 class MonitoringTests(unittest.TestCase):
@@ -127,7 +126,7 @@ def guarded(name, *args, **kwargs):
         raise ImportError('GIS deliberately unavailable')
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from shybox.monitoring_toolkit.execution import RunMonitor
+from shybox.monitoring_toolkit.lib_monitoring_lifecycle import RunMonitor
 import importlib.util
 if importlib.util.find_spec('flask'):
     from hydrapp.app import create_app

@@ -8,9 +8,11 @@ except ModuleNotFoundError:
 _METADATA_NA = "N/A"
 
 def _read_pyproject():
-    # shybox/__init__.py -> repo root is 1 level above shybox/
-    root = Path(__file__).resolve().parents[1]
-    pyproject_file = root / "pyproject.toml"
+    # Wheels include the project metadata next to this module.
+    package = Path(__file__).resolve().parent
+    pyproject_file = package / "_project.toml"
+    if not pyproject_file.is_file():
+        pyproject_file = package.parent / "pyproject.toml"
     if not pyproject_file.exists():
         return {}
     return tomllib.loads(pyproject_file.read_text())
