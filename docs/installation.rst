@@ -87,6 +87,12 @@ RFarm and PRISM are configured under ``tool.shybox.external_toolkits`` in
 separately. Locating a library is distinct from validating that all of its
 runtime dependencies are installed.
 
+The rain launcher adds ``shybox/external_toolkit/prism/src`` to ``PYTHONPATH``
+when the local PRISM source is available. Otherwise install PRISM in the
+selected Python environment. Use the same environment for GDAL and its
+PROJ database. If a global ``PROJ_DATA`` points at an incompatible database,
+set it to ``$CONDA_PREFIX/share/proj`` after activation.
+
 RFarm imports Cartopy while loading its model helpers. If your chosen branch's
 environment definition does not include it, install it in the environment
 that runs the workflow:

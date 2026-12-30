@@ -20,6 +20,13 @@ adds per-variable reports for six station-to-grid workflows. See the
 [application map](docs/applications.rst) and [changelog](CHANGELOG).
 This branch keeps the VDA settings suffix for air temperature, rain and snow height.
 
+### Unreleased station workflow updates
+
+The [station launcher guide](docs/workflows.rst) covers the WS and DAM
+downloaders and five hourly converters. Use `--dry-run` to check paths.
+An existing readable destination `.env` skips execution even after failure.
+Use `--force` to retry. Set `PATH_MONITORING_REPORT` for converter JSON reports.
+
 ### Install this checkout
 
 From the repository root, use Python 3.12 and run

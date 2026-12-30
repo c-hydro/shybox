@@ -9,6 +9,13 @@ Legacy release dates follow main/* tags where available.
 Unreleased
 **********
 
+- OBS: Add five station converter launchers and align the WS and DAM
+  downloaders. Support dry runs, optional environment tables, destination
+  checks and forced reruns. Store environment files under envs by default.
+- CONFIG: Use PATH_MONITORING_REPORT for the five converters. Read station
+  metadata from hourly CSV files for temperature, humidity and radiation.
+- WORKFLOW: Restore the merge launcher and update converter paths in the
+  parallel runner checksum manifest.
 - MONITORING: Keep the VDA settings for air temperature, snow height and
   GRISO rain alongside the per-variable report examples on this branch.
 

@@ -1,6 +1,53 @@
 Workflow guide and status
 =========================
 
+Station launchers
+-----------------
+
+Run the Bash launchers from a checkout. Set ``ROOT_MAIN`` to the deployment
+root containing ``library/package_shybox``. Select an interpreter with
+``SHYBOX_PYTHON``. Preview an hourly download and conversion from the repository
+root with the following commands.
+
+.. code-block:: bash
+
+   export SHYBOX_RUN_VARIABLE=rain
+   workflow/downloader/exec_downloader_workflow_obs_ws.sh --dry-run realtime 0
+   obs=workflow/dataset/convert/obs
+   "$obs/exec_converter_workflow_obs_point2grid_rain.sh" --dry-run \
+     --settings-file "$obs/app_converter_workflow_obs_point2grid_rain_vda.json" \
+     history "2026-11-29 12:00" "2026-11-29 13:00"
+
+Remove ``--dry-run`` to execute. The DAM launcher is
+``workflow/downloader/exec_downloader_workflow_obs_dam.sh``. The WS and DAM
+defaults are ``rain`` and ``dam``. Match the run mode, variable label and end
+hour between stages. The label controls report and lock names. The selected
+settings determine the data to download.
+
+Converter script names end in ``rain``, ``air_temperature``, ``relative_humidity``,
+``incoming_radiation`` or ``wind_speed`` followed by ``.sh``. The default server
+settings use the corresponding ``_realtime.json`` filename. For the repository
+examples use ``--settings-file`` with the :doc:`listed JSON files <applications>`.
+Air temperature uses the ``airt_vda.json`` suffix.
+
+The default handoff directory is ``$ROOT_MAIN/envs/downloader/ground_network``.
+Converters write under ``$ROOT_MAIN/envs/converter/ground_network``. Both use
+year/month/day subdirectories. Override paths with ``SHYBOX_ENV_DIR_SRC``
+and ``SHYBOX_ENV_DIR_DST``. Downloaders have no default source. To configure one,
+also set ``SHYBOX_ENV_FILE_TEMPLATE_SRC``. Set ``SHYBOX_ENV_MANDATORY_SRC=true``
+to require a readable source and record its status. A failed source status
+does not block execution.
+
+A readable destination skips execution with exit code zero even if it
+records a failure. Use ``-f`` or ``--force`` to rerun. Under a held lock a forced
+run writes a separate environment file. Wind speed applies force at the
+launcher level only. Use its Python entry point with ``-f`` to repeat a completed
+conversion. The other four launchers forward force to Python.
+
+``SHYBOX_ENV_PRINT=true`` prints source and destination assignments to the log.
+This defaults to true for converters and false for downloaders. Disable
+printing for sensitive files. Keep secrets out of environment reports.
+
 Dataset workflows
 -----------------
 

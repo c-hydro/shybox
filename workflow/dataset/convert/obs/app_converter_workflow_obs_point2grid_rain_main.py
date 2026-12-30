@@ -2,8 +2,8 @@
 """
 SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - RAIN
 
-__date__ = '20261229'
-__version__ = '1.1.0'
+__date__ = '20261230'
+__version__ = '1.1.1'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
      Andrea Libertino (andrea.libertino@cimafoundation.org),'
@@ -19,9 +19,10 @@ export PATH_APP="$PWD" PYTHONPATH="$PWD:$PYTHONPATH"
 export PATH_GEO="$PWD/dset/case_study_vda/converter_hmc/geo"
 export PATH_SRC="$PWD/dset/case_study_vda/converter_hmc/data/weather_stations"
 export PATH_DST="$PWD/exec/maps" PATH_TMP="$PWD/exec/tmp"
-export PATH_LOG="$PWD/exec/log" PATH_REPORT="$PWD/exec/report"
+export PATH_LOG="$PWD/exec/log" PATH_MONITORING_REPORT="$PWD/exec/report"
 
 # Version history
+# 1.1.1 (2026-12-30) Use monitoring report tags and domain-specific terrain for rain.
 # 1.1.0 (2026-12-29) Add optional run reports for point-to-grid conversion.
 # 1.0.0 (2026-10-15) First release of the rain converter application in SHYBOX.
 """
@@ -49,10 +50,10 @@ from shybox.dataset_toolkit.dataset_handler_local import DataLocal
 # ----------------------------------------------------------------------------------------------------------------------
 # algorithm information
 project_name = 'shybox'
-alg_name = 'Workflow for converting data points to grid configuration'
+alg_name = 'Rain point-to-grid conversion'
 alg_type = 'Package'
-alg_version = '1.1.0'
-alg_release = '2026-12-29'
+alg_version = '1.1.1'
+alg_release = '2026-12-30'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -95,11 +96,11 @@ def main(view_table: bool = False):
     if alg_args_time is not None:
         report_time = pd.Timestamp(alg_args_time)
         alg_cfg_obj.update_lut_using_extra_tags(
-            extra_tags={'time_report': report_time, 'file_time_report': report_time}, overwrite=True)
+            extra_tags={'time_report': report_time, 'file_time_monitoring_report': report_time}, overwrite=True)
     # fill monitoring section
     alg_cfg_monitoring = alg_cfg_obj.fill_obj_from_lut(
         section=alg_cfg_monitoring,
-        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_report'),
+        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_monitoring_report'),
     )
     # get monitoring options
     alg_opts_monitoring = alg_cfg_monitoring.get('report')
@@ -289,8 +290,8 @@ def main(view_table: bool = False):
         orc_process.run(time=times)
 
     # check report/run execution
-    if alg_opts_monitoring and '{path_report}' in alg_opts_monitoring.get('path', ''):
-        logging_handle.warning('PATH_REPORT is unset. Running without a conversion report.')
+    if alg_opts_monitoring and '{path_monitoring_report}' in alg_opts_monitoring.get('path', ''):
+        logging_handle.warning('PATH_MONITORING_REPORT is unset. Running without a conversion report.')
         alg_opts_monitoring = None
     if alg_opts_monitoring is None:
         wrap()

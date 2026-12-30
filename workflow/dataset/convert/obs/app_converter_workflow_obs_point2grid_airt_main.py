@@ -2,8 +2,8 @@
 """
 SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - AIR TEMPERATURE
 
-__date__ = '20261229'
-__version__ = '1.2.0'
+__date__ = '20261230'
+__version__ = '1.2.1'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
      Andrea Libertino (andrea.libertino@cimafoundation.org)'
@@ -19,9 +19,10 @@ export PATH_APP="$PWD" PYTHONPATH="$PWD:$PYTHONPATH"
 export PATH_GEO="$PWD/dset/case_study_vda/converter_hmc/geo"
 export PATH_SRC="$PWD/dset/case_study_vda/converter_hmc/data/weather_stations"
 export PATH_DST="$PWD/exec/maps" PATH_TMP="$PWD/exec/tmp"
-export PATH_LOG="$PWD/exec/log" PATH_REPORT="$PWD/exec/report"
+export PATH_LOG="$PWD/exec/log" PATH_MONITORING_REPORT="$PWD/exec/report"
 
 # Version history
+# 1.2.1 (2026-12-30) Use monitoring report tags and domain-specific terrain for air temperature.
 # 1.2.0 (2026-12-29) Add optional run reports for point-to-grid conversion.
 # 1.1.0 (2026-10-08) Updated the workflow for the new orchestrator.
 # 1.0.0 (2026-09-01) First beta release of the air temperature converter in SHYBOX.
@@ -51,10 +52,10 @@ from shybox.dataset_toolkit.dataset_handler_local import DataLocal
 # ----------------------------------------------------------------------------------------------------------------------
 # algorithm information
 project_name = 'shybox'
-alg_name = 'Workflow for converting data points to grid configuration'
+alg_name = 'Air temperature point-to-grid conversion'
 alg_type = 'Package'
-alg_version = '1.2.0'
-alg_release = '2026-12-29'
+alg_version = '1.2.1'
+alg_release = '2026-12-30'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -97,11 +98,11 @@ def main(view_table: bool = False):
     if alg_args_time is not None:
         report_time = pd.Timestamp(alg_args_time)
         alg_cfg_obj.update_lut_using_extra_tags(
-            extra_tags={'time_report': report_time, 'file_time_report': report_time}, overwrite=True)
+            extra_tags={'time_report': report_time, 'file_time_monitoring_report': report_time}, overwrite=True)
     # fill monitoring section
     alg_cfg_monitoring = alg_cfg_obj.fill_obj_from_lut(
         section=alg_cfg_monitoring,
-        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_report'),
+        resolve_time_placeholders=False, time_keys=('time_report', 'file_time_monitoring_report'),
     )
     # get monitoring options
     alg_opts_monitoring = alg_cfg_monitoring.get('report')
@@ -209,25 +210,6 @@ def main(view_table: bool = False):
         logger=logging_handle, message=False, tag='geo - grid reference'
     )
 
-    # weather stations registry
-    registry_ws = DataLocal(
-        path=alg_cfg_application['static_data']['registry_weather_stations']['path'],
-        file_name=alg_cfg_application['static_data']['registry_weather_stations']['file_name'],
-        data_layout='points', data_role='auxiliary',
-        file_type='points_registry', file_format='ascii', file_mode='local', file_workflow='GEO',
-        file_args={
-            'sep':',', 'col_reference': 'tag',
-            'lut_map': alg_cfg_application['static_data']['registry_weather_stations']['lut_map'],
-            'lut_type': alg_cfg_application['static_data']['registry_weather_stations']['lut_type']
-        },
-        file_variable='registry_ws', file_io='input',
-        variable_template={
-            "dims_point": {"x": "fields", "y": "sections"},
-            "vars_point": {"registry_ws": "registry_ws"}
-        },
-        time_signature=None, time_direction=None,
-        logger=logging_handle, message=False, tag='geo - registry reference'
-    )
     # ------------------------------------------------------------------------------------------------------------------
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -237,7 +219,7 @@ def main(view_table: bool = False):
         path=alg_cfg_application['dynamic_data_src']['code']['path'],
         file_name=alg_cfg_application['dynamic_data_src']['code']['file_name'],
         data_layout='points', data_mandatory=False, data_role='data',
-        file_deps={'registry': registry_ws},
+        file_deps=None,
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_C', file_workflow='AIR_T_WORKFLOW', file_io='input',
         file_args={
@@ -264,7 +246,7 @@ def main(view_table: bool = False):
         path=alg_cfg_application['dynamic_data_src']['data']['path'],
         file_name=alg_cfg_application['dynamic_data_src']['data']['file_name'],
         data_layout='points', data_mandatory=False, data_role='data',
-        file_deps={'registry': registry_ws},
+        file_deps=None,
         file_type='points_2d', file_format='ascii', file_mode='local',
         file_variable='AIR_T_DATA_V', file_workflow='AIR_T_WORKFLOW', file_io='input',
         file_args={
@@ -332,8 +314,8 @@ def main(view_table: bool = False):
         orc_process.run(time=times)
 
     # check report/run execution
-    if alg_opts_monitoring and '{path_report}' in alg_opts_monitoring.get('path', ''):
-        logging_handle.warning('PATH_REPORT is unset. Running without a conversion report.')
+    if alg_opts_monitoring and '{path_monitoring_report}' in alg_opts_monitoring.get('path', ''):
+        logging_handle.warning('PATH_MONITORING_REPORT is unset. Running without a conversion report.')
         alg_opts_monitoring = None
     if alg_opts_monitoring is None:
         wrap()

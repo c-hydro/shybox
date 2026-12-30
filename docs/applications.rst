@@ -105,12 +105,17 @@ Point-to-grid conversion reports
 
 The wind speed, relative humidity, incoming radiation, air temperature, rain
 and snow height converters use the top-level ``monitoring.report`` section.
-Set ``PATH_REPORT`` independently of ``PATH_DST``. Each run writes one JSON file
-per variable under ``$PATH_REPORT/$DOMAIN_NAME/<variable>/``. For example,
+Set ``PATH_MONITORING_REPORT`` for the five :doc:`station launchers <workflows>`.
+Wind speed also accepts the older ``PATH_REPORT`` name. Snow height uses
+``PATH_REPORT``. Each report goes under ``<report root>/$DOMAIN_NAME/<variable>/``,
+independently of ``PATH_DST``. For example,
 the wind speed report for 06:00 local time on 29 November 2026 is
 ``report_obs2map_wind_speed_202611290600.json``.
 
-The filename template is ``report_obs2map_<variable>_{file_time_report}.json``.
+Rain, air temperature, relative humidity and incoming radiation use
+``report_obs2map_<variable>_{file_time_monitoring_report}.json`` and the
+``path_monitoring_report`` variable. Wind speed and snow height retain the
+``file_time_report`` timestamp tag and ``path_report`` report field.
 The variable names are ``wind_speed``, ``relative_humidity``, ``incoming_radiation``,
 ``air_temperature``, ``rain`` and ``snow_height``. The converter formats the
 local run hour with ``%Y%m%d%H00`` and stores the same instant in UTC in
@@ -122,8 +127,8 @@ Snow height also checks satellite and S3M inputs and records a shared NetCDF
 output once per hour. The other converters record hourly GeoTIFFs.
 Missing inputs produce a nonzero exit status and allow a retry.
 Use ``-f`` to repeat a completed conversion for the same run hour.
-Running conversions are skipped. Omit the report section or leave
-``PATH_REPORT`` unset in the example configurations to run without file
+Running conversions are skipped. For direct Python calls, omit the report
+section or leave the applicable report directory unset in the example configurations to run without file
 checks or duplicate suppression. Reports with the old ``report_<date>.json``
 name do not suppress a run under the new filename.
 

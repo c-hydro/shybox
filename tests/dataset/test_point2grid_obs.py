@@ -35,20 +35,24 @@ class TestHourlyStationConverters(unittest.TestCase):
                    TIME_RUN='2026-11-29 13:00', TIME_START='2026-11-29 12:00',
                    TIME_END='2026-11-29 13:00', TIME_PERIOD='2')
         if report:
-            env['PATH_REPORT'] = str(root / 'reports')
+            env['PATH_MONITORING_REPORT'] = str(root / 'reports')
         else:
             env.pop('PATH_REPORT', None)
+            env.pop('PATH_MONITORING_REPORT', None)
         result = subprocess.run([sys.executable, '-B', str(base) + '_main.py', '-settings_file', settings],
                                 env=env, cwd=root, capture_output=True, text=True, timeout=90)
         self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-2000:])
         files = [root / 'maps/2026/11/29' / pattern.format(hour) for hour in (12, 13)]
         if report:
             record = json.loads((root / 'reports/vda' / variable / f'report_obs2map_{variable}_202611291300.json').read_text())
+            self.assertEqual(record['variables']['path_monitoring_report'], str(root / 'reports'))
+            self.assertNotIn('path_report', record['variables'])
             self.assertEqual(record['execution'], 'done')
             self.assertEqual(len(record['input_files']), 3)
             self.assertEqual(record['output_files'], list(map(str, files)))
         else:
             self.assertFalse((root / '{path_report}').exists())
+            self.assertFalse((root / '{path_monitoring_report}').exists())
 
         # Compare the original GRISO output with and without report handling.
         if app == 'rain' and report:
@@ -76,6 +80,57 @@ class TestHourlyStationConverters(unittest.TestCase):
 
         return files
 
+    def test_humidity_and_radiation_launchers(self):
+        for variable in ('relative_humidity', 'incoming_radiation'):
+            with self.subTest(variable=variable):
+                self.check_launcher(variable, variable, f'map_{variable}_202611291300.tiff')
+
+    def test_air_temperature_launcher(self):
+        self.check_launcher('air_temperature', 'airt_vda', 'map_air_temperature_202611291300.tiff')
+
+    @unittest.skipUnless((PRISM / 'prism').is_dir() or find_spec('prism'), 'Requires PRISM GRISO')
+    def test_rain_launcher(self):
+        self.check_launcher('rain', 'rain_vda', 'rain_by_griso_202611291300.tif')
+
+    def check_launcher(self, variable, settings_name, map_name):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'library').mkdir()
+            (root / 'library/package_shybox').symlink_to(ROOT)
+            obs = ROOT / 'workflow/dataset/convert/obs'
+            launcher = obs / f'exec_converter_workflow_obs_point2grid_{variable}.sh'
+            settings = obs / f'app_converter_workflow_obs_point2grid_{settings_name}.json'
+            env = dict(PATH=os.environ['PATH'], ROOT_MAIN=folder, SHYBOX_PYTHON=sys.executable,
+                       PATH_GEO=str(CASE / 'geo'), PATH_SRC=str(CASE / 'data/weather_stations'),
+                       PATH_DST=str(root / 'maps'), PATH_MONITORING_REPORT=str(root / 'reports'),
+                       PROJ_DATA=str(Path(sys.prefix) / 'share/proj'), MPLBACKEND='Agg')
+            def launch(*args):
+                result = subprocess.run([launcher, *args], env=env, cwd=root, capture_output=True,
+                                        text=True, timeout=90)
+                self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1800:])
+                return result.stdout
+            preview = launch('--dry-run', 'realtime', '0')
+            self.assertIn(f'app_converter_workflow_obs_point2grid_{variable}_realtime.json', preview)
+            self.assertFalse((root / 'envs').exists())
+            args = ('--settings-file', settings, 'history', '2026-11-29 13:00', '2026-11-29 13:00')
+            filename = f'env_history_{variable}_20261129_13.env'
+            source = root / 'envs/downloader/ground_network/2026/11/29' / filename
+            source.parent.mkdir(parents=True)
+            source.write_text('STATUS=success\n')
+            env['SHYBOX_ENV_MANDATORY_SRC'] = 'true'
+            output = launch(*args)
+            self.assertIn(f' ::: PRINT ENV SRC FILE: {source}', output)
+            dst = root / 'envs/converter/ground_network/2026/11/29' / filename
+            self.assertIn(f' ::: PRINT ENV DST FILE: {dst}', output)
+            self.assertIn('SOURCE_STATUS=success', dst.read_text().splitlines())
+            report = root / 'reports/vda' / variable / f'report_obs2map_{variable}_202611291300.json'
+            record = json.loads(report.read_text())
+            self.assertEqual(record['execution'], 'done')
+            self.assertTrue((root / 'maps/2026/11/29' / map_name).is_file())
+            self.assertIn('SKIP CONVERSION', launch(*args))
+            env['SHYBOX_ENV_PRINT'] = 'false'
+            self.assertNotIn('PRINT ENV', launch('--force', *args))
+            self.assertNotEqual(json.loads(report.read_text())['execution_id'], record['execution_id'])
     def test_relative_humidity(self):
         self.convert('relative_humidity', 'relative_humidity', 'map_relative_humidity_20261129{}00.tiff', (0, 100))
 
@@ -119,6 +174,8 @@ class TestSnowHeightReport(unittest.TestCase):
             self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-2000:])
             path = root / 'reports/vda/snow_height/report_obs2map_snow_height_202601011100.json'
             record = json.loads(path.read_text())
+            self.assertEqual(record['variables']['path_monitoring_report'], str(root / 'reports'))
+            self.assertNotIn('path_report', record['variables'])
             self.assertEqual(record['execution'], 'done')
             self.assertEqual(len(record['input_files']), 9)
             output = root / 'maps/2026/01/01/snow_data_202601011100.nc'
