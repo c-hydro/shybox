@@ -6,12 +6,18 @@ The 1.6.0–1.6.3 entries below number earlier development
 snapshots in chronological order; they do not create historical release tags.
 Legacy release dates follow main/* tags where available.
 
-Unreleased
-**********
+Version 1.7.8 [2026-12-30]
+**************************
+
+- DOWNLOAD: Use the attached shybox-1.7.8.zip for the full source with
+  launchers and standalone JSON settings. The wheel contains the library.
+  External models and example datasets are distributed separately.
 
 - OBS: Add five station converter launchers and align the WS and DAM
   downloaders. Support dry runs, optional environment tables, destination
   checks and forced reruns. Store environment files under envs by default.
+  A readable destination skips execution even after failure. Use --force
+  to retry and --settings-file to select a configuration from the archive.
 - CONFIG: Use PATH_MONITORING_REPORT for the five converters. Read station
   metadata from hourly CSV files for temperature, humidity and radiation.
 - TIME: Handle a missing run period and warn about numeric prefixes in

@@ -1,6 +1,6 @@
 # SHYBOX — Snow and Hydrologic Modeling Toolbox
 
-[![Version 1.7.7](https://img.shields.io/badge/version-1.7.7-blue)](pyproject.toml)
+[![Version 1.7.8](https://img.shields.io/badge/version-1.7.8-blue)](pyproject.toml)
 [![Documentation Status](https://readthedocs.org/projects/shybox/badge/?version=latest)](https://shybox.readthedocs.io/en/latest/)
 [![Documentation build](https://github.com/c-hydro/shybox/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/c-hydro/shybox/actions/workflows/docs.yml)
 [![License](https://img.shields.io/badge/license-EUPL--1.2-blue.svg)](LICENSE)
@@ -13,15 +13,16 @@
 
 SHYBOX brings the stages of a modeling application into a consistent workflow: prepare observations and weather forecasts, organize model inputs, configure and run simulations, then analyze, display and monitor their outputs. Reusable components handle configuration, datasets, time, logging and processing orchestration.
 
-## Release 1.7.7
+## Release 1.7.8
 
-[SHYBOX 1.7.7](https://github.com/c-hydro/shybox/releases/tag/main/1.7.7)
-adds JSON run reports to all six observation-to-map applications. The reports
-check inputs, track output files and help skip completed runs.
-See the [point-to-grid guide](https://shybox.readthedocs.io/en/latest/dataset/obs.html)
-for a working configuration, input columns, report paths and forced reruns.
+[Download SHYBOX 1.7.8 with Bash launchers and JSON settings](https://github.com/c-hydro/shybox/releases/download/main/1.7.8/shybox-1.7.8.zip)
+or read the [release notes](https://github.com/c-hydro/shybox/releases/tag/main/1.7.8).
 
-### Unreleased station workflow updates
+Find the five converter scripts and their settings in
+[`workflow/dataset/convert/obs/`](workflow/dataset/convert/obs/) and the two
+downloader scripts and profiles in [`workflow/downloader/`](workflow/downloader/).
+The ZIP contains regular files for all JSON profiles. Use `--settings-file`
+to select a bundled profile instead of the default server configuration.
 
 The [station launcher guide](docs/workflows.rst) covers the WS and DAM
 downloaders and five hourly converters. Use `--dry-run` to check paths.

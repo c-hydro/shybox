@@ -1,12 +1,18 @@
 Current release
 ======================================================================
 
-Unreleased
-----------
+SHYBOX 1.7.8 — Station launchers and JSON settings
+---------------------------------------------------
+
+Released on 30 December 2026. The
+`complete source ZIP <https://github.com/c-hydro/shybox/releases/download/main/1.7.8/shybox-1.7.8.zip>`_
+includes five station converters and two downloaders with their Bash
+launchers and JSON profiles. See :doc:`installation` for the file locations
+and :doc:`dataset/obs` for the report settings.
 
 The :doc:`station launchers <workflows>` pass run status between downloaders
 and converters using separate environment files. For the five converters
-with launchers, set ``PATH_MONITORING_REPORT`` for :doc:`JSON reports <applications>`.
+with launchers, set ``PATH_MONITORING_REPORT`` for :doc:`JSON reports <dataset/obs>`.
 The snow height converter continues to use ``PATH_REPORT``.
 
 SHYBOX 1.7.7 — Point-to-grid reports and dataset guides

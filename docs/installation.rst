@@ -1,6 +1,25 @@
 Installation
 ============
 
+Download the station workflows
+------------------------------
+
+Download the `SHYBOX 1.7.8 ZIP <https://github.com/c-hydro/shybox/releases/download/main/1.7.8/shybox-1.7.8.zip>`_
+and extract it before installing. This archive stores JSON aliases as
+regular files for systems without symbolic link support. The wheel contains
+only the Python library. Obtain external models and case data separately.
+
+From the extracted directory, preview a conversion without creating run files.
+
+.. code-block:: bash
+
+   obs=workflow/dataset/convert/obs
+   bash "$obs/exec_converter_workflow_obs_point2grid_rain.sh" --dry-run \
+     --settings-file "$obs/app_converter_workflow_obs_point2grid_rain_vda.json" realtime 0
+
+See :doc:`workflows` for deployment paths and :doc:`downloader_workflows`
+for the WS and DAM scripts under ``workflow/downloader/``.
+
 Install the Python library from this checkout
 ---------------------------------------------
 
