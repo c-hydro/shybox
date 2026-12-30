@@ -2,8 +2,8 @@
 """
 SHYBOX - Snow HYdro toolBOX - WORKFLOW CONVERTER POINT TO GRID - WIND SPEED
 
-__date__ = '20261229'
-__version__ = '1.2.1'
+__date__ = '20261230'
+__version__ = '1.2.2'
 __author__ =
     'Fabio Delogu (fabio.delogu@cimafoundation.org),
      Andrea Libertino (andrea.libertino@cimafoundation.org)'
@@ -19,9 +19,10 @@ export PATH_APP="$PWD" PYTHONPATH="$PWD:$PYTHONPATH"
 export PATH_GEO="$PWD/dset/case_study_vda/converter_hmc/geo"
 export PATH_SRC="$PWD/dset/case_study_vda/converter_hmc/data/weather_stations"
 export PATH_DST="$PWD/exec/maps" PATH_TMP="$PWD/exec/tmp"
-export PATH_LOG="$PWD/exec/log" PATH_REPORT="$PWD/exec/report"
+export PATH_LOG="$PWD/exec/log" PATH_MONITORING_REPORT="$PWD/exec/report"
 
 # Version history
+# 1.2.2 (2026-12-30) Separate the monitoring report path from launcher environment files.
 # 1.2.1 (2026-12-29) Resolve the report filename using the effective run hour.
 # 1.2.0 (2026-12-28) Integrated run reports with single-source hourly wind speed conversion.
 # 1.1.0 (2026-10-08) Updated the workflow for the new orchestrator.
@@ -54,8 +55,8 @@ from shybox.dataset_toolkit.dataset_handler_local import DataLocal
 project_name = 'shybox'
 alg_name = 'Wind speed point-to-grid conversion'
 alg_type = 'Package'
-alg_version = '1.2.1'
-alg_release = '2026-12-29'
+alg_version = '1.2.2'
+alg_release = '2026-12-30'
 # ----------------------------------------------------------------------------------------------------------------------
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -72,6 +73,10 @@ def main(view_table: bool = False):
         alg_name, with_time=True,
         options={'-f': {'dest': 'force', 'action': 'store_true', 'help': 'Repeat a completed conversion.'}})
     alg_args_file, alg_args_time = args.settings_file, args.time
+
+    # Accept the previous environment name for direct calls with the new settings.
+    if 'PATH_MONITORING_REPORT' not in os.environ and 'PATH_REPORT' in os.environ:
+        os.environ['PATH_MONITORING_REPORT'] = os.environ['PATH_REPORT']
 
     # create configuration object
     alg_cfg_obj = ConfigManager.from_source(
@@ -263,8 +268,9 @@ def main(view_table: bool = False):
         orc_process.run(time=times)
 
     # check report/run execution
-    if alg_opts_monitoring and '{path_report}' in alg_opts_monitoring.get('path', ''):
-        logging_handle.warning('PATH_REPORT is unset. Running without a conversion report.')
+    if alg_opts_monitoring and any(tag in alg_opts_monitoring.get('path', '')
+                                   for tag in ('{path_monitoring_report}', '{path_report}')):
+        logging_handle.warning('The monitoring report path is unset. Running without a conversion report.')
         alg_opts_monitoring = None
     if alg_opts_monitoring is None:
         wrap()

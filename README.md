@@ -16,10 +16,17 @@ SHYBOX brings the stages of a modeling application into a consistent workflow: p
 ## Release 1.7.7
 
 [SHYBOX 1.7.7](https://github.com/c-hydro/shybox/releases/tag/main/1.7.7)
-adds JSON run reports to all six observation-to-map applications. Set
-`PATH_REPORT` to check inputs, track output files and skip completed runs.
+adds JSON run reports to all six observation-to-map applications. The reports
+check inputs, track output files and help skip completed runs.
 See the [point-to-grid guide](https://shybox.readthedocs.io/en/latest/dataset/obs.html)
 for a working configuration, input columns, report paths and forced reruns.
+
+### Unreleased station workflow updates
+
+The [station launcher guide](docs/workflows.rst) covers the WS and DAM
+downloaders and five hourly converters. Use `--dry-run` to check paths.
+An existing readable destination `.env` skips execution even after failure.
+Use `--force` to retry. Set `PATH_MONITORING_REPORT` for converter JSON reports.
 
 Choose a dataset workflow by task.
 

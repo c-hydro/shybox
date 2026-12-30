@@ -113,8 +113,8 @@ remain excluded even when the quality code is valid.
 Air temperature from stations to maps
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Temperature interpolation uses station elevations from the observations or
-registry when available. With no valid elevations it uses inverse distance
+Temperature interpolation uses station elevations from the hourly CSV
+when available. With no valid elevations it uses inverse distance
 weighting. If the elevation fit fails, check the warning and the resulting
 grid for missing values.
 
@@ -128,8 +128,8 @@ downloader profile.
 
 ``read_points_2d`` accepts a list of source columns or a mapping of source
 names to output names. It logs missing, renamed and discarded fields.
-For each hour, the interpolation uses available station coordinates or
-looks them up in the registry for legacy inputs. Codes can be supplied in
+For each hour, the interpolation uses station coordinates from
+the observations. Codes can be supplied in
 the same file or a separate table keyed by station ID. Set
 ``code_mandatory: true`` in the interpolation step to require a finite
 code. Use ``debug_results: true`` to inspect the interpolated grid.

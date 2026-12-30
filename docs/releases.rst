@@ -1,6 +1,14 @@
 Current release
 ======================================================================
 
+Unreleased
+----------
+
+The :doc:`station launchers <workflows>` pass run status between downloaders
+and converters using separate environment files. For the five converters
+with launchers, set ``PATH_MONITORING_REPORT`` for :doc:`JSON reports <applications>`.
+The snow height converter continues to use ``PATH_REPORT``.
+
 SHYBOX 1.7.7 — Point-to-grid reports and dataset guides
 -------------------------------------------------------
 

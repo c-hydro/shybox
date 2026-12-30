@@ -173,17 +173,21 @@ Run reports and locks
 ---------------------
 
 The launchers use ``lock_<run_name>_<run_variable>_<YYYYMMDD_HH>.lock`` and
-write ``report_<run_name>_<run_variable>_<YYYYMMDD_HH>.env`` after the run
+write ``env_<run_name>_<run_variable>_<YYYYMMDD_HH>.env`` after the run
 finishes. The mode is ``realtime`` or ``history``. The default run label is
 ``rain`` for weather stations and ``dam`` for dams. ``SHYBOX_RUN_VARIABLE`` changes the
 label. The JSON settings control which observations are downloaded.
+
+A readable destination file skips downloading even after a failed run.
+Use ``--force`` to retry. See :doc:`workflows` for the default folder,
+environment tables and source checks.
 
 An invocation with the same lock key exits with code 75 while the first
 run holds the lock. The lock is released at process exit. Set
 ``SHYBOX_LOCK_DIR`` and ``SHYBOX_REPORT_DIR`` to change the file locations.
 
 Use ``-f`` or ``--force`` to run despite a held lock. The forced run writes
-``report_<run_name>_<run_variable>_<YYYYMMDD_HH>_forced_<PID>.env`` and
+``env_<run_name>_<run_variable>_<YYYYMMDD_HH>_forced_<PID>.env`` and
 preserves the lock and report of the active run. When the lock is available,
 the launcher acquires it and uses the standard report file.
 

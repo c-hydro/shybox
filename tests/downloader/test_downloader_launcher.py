@@ -73,6 +73,88 @@ class TestDownloaderLauncher(unittest.TestCase):
         )
         return dict(zip(keys, result.stdout.splitlines(), strict=True))
 
+    def test_settings_folder_override(self):
+        folder = self.root / 'server settings'
+        self.env['SHYBOX_OBS_SETTINGS_FOLDER'] = str(folder)
+        for script, profile in ((LAUNCHER, 'ws_vda'), (CVA_LAUNCHER, 'dam_cva')):
+            result = self.launch('--dry-run', launcher=script)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            command = shlex.split(result.stdout.split(' ==> COMMAND LINE:', 1)[1].splitlines()[0])
+            self.assertEqual(command[command.index('-settings_file') + 1],
+                             str(folder / f'app_downloader_workflow_obs_{profile}_server.json'))
+
+    def test_optional_environment_tables(self):
+        self.env.update(SHYBOX_ENV_DIR_SRC=str(self.root), SHYBOX_ENV_FILE_TEMPLATE_SRC='input.env',
+                        SHYBOX_ENV_MANDATORY_SRC='true', LAUNCHER_TEST_EXIT_CODE='17')
+        (self.root / 'input.env').write_text('STATUS=success\nNOTE=$(touch unexpected)\nLABEL=a=b')
+        for script in (LAUNCHER, CVA_LAUNCHER):
+            for enabled in (False, True):
+                self.env['SHYBOX_ENV_PRINT'] = str(enabled).lower()
+                result = self.launch('--force', 'history', '2026-11-25 11:00', '2026-11-25 14:00', launcher=script)
+                self.assertEqual(result.returncode, 17, result.stderr)
+                self.invocation.unlink()
+                for text in ('PRINT ENV SRC FILE:', 'PRINT ENV DST FILE:', '| a=b', '| failed', '| 17', '| success'):
+                    self.assertEqual(text in result.stdout, enabled, text)
+                self.assertFalse((self.root / 'unexpected').exists())
+
+    def test_no_source_by_default(self):
+        for key in ('SHYBOX_ENV_DIR_SRC', 'SHYBOX_ENV_FILE_TEMPLATE_SRC', 'SHYBOX_ENV_MANDATORY_SRC'):
+            self.env.pop(key, None)
+        for script, variable in ((LAUNCHER, 'rain'), (CVA_LAUNCHER, 'dam')):
+            with self.subTest(script=script):
+                result = self.launch('history', '2026-11-25 11:00', '2026-11-25 14:00', launcher=script)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('ENV SRC FILE: not configured', result.stdout)
+                self.invocation.unlink()
+                record = self.reports / f'env_history_{variable}_20261125_14.env'
+                self.assertIn("ENV_FILE_SRC=''", record.read_text().splitlines())
+                self.assertIn('SOURCE_STATUS=unavailable', record.read_text().splitlines())
+
+    def test_existing_destination_skips_until_forced(self):
+        args = ('history', '2026-11-25 11:00', '2026-11-25 14:00')
+        self.reports.mkdir()
+        self.env['SHYBOX_ENV_PRINT'] = 'true'
+        for script, label in ((LAUNCHER, 'rain'), (CVA_LAUNCHER, 'dam')):
+            report = self.reports / f'env_history_{label}_20261125_14.env'
+            report.write_text('STATUS=failed\n')
+            self.env['flag_force'] = 'false'
+            result = self.launch(*args, launcher=script)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(' ::: SKIP DOWNLOAD:', result.stdout)
+            self.assertIn(' ==> APPLICATION SUCCESS\n ::: PRINT ENV DST FILE:', result.stdout)
+            self.assertNotIn('WRITE ENV DST', result.stdout)
+            self.assertFalse(self.invocation.exists())
+            self.assertEqual(report.read_text(), 'STATUS=failed\n')
+            self.env['flag_force'] = 'true'
+            result = self.launch(*args, launcher=script)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(' ==> APPLICATION RUN\n\n', result.stdout)
+            self.assertIn(' ==> APPLICATION SUCCESS\n ::: WRITE ENV DST FILE:', result.stdout)
+            self.assertIn('STATUS=success', report.read_text().splitlines())
+            self.invocation.unlink()
+
+    def test_environment_paths_and_checks(self):
+        self.env.pop('SHYBOX_REPORT_DIR')
+        self.env.update(ROOT_MAIN=str(self.root), SHYBOX_ENV_MANDATORY_SRC='true',
+                        SHYBOX_ENV_DIR_SRC=str(self.root / 'input/{run_name}/%Y-%j'),
+                        SHYBOX_ENV_FILE_TEMPLATE_SRC='{run_variable}_%H.env')
+        args = ('history', '2026-11-24 23:00', '2026-11-25 14:00')
+        for script, variable in ((LAUNCHER, 'rain'), (CVA_LAUNCHER, 'dam')):
+            with self.subTest(script=script):
+                src = self.root / f'input/history/2026-329/{variable}_14.env'
+                dst = self.root / f'envs/downloader/ground_network/2026/11/25/env_history_{variable}_20261125_14.env'
+                preview = self.launch('--dry-run', *args, launcher=script)
+                self.assertEqual(preview.returncode, 0, preview.stderr)
+                self.assertIn(str(src), preview.stdout)
+                self.assertIn(str(dst), preview.stdout)
+                self.assertFalse(dst.parent.exists())
+                self.assertFalse(self.invocation.exists())
+                self.assertIn('mandatory source', self.launch(*args, launcher=script).stderr)
+        self.env['SHYBOX_ENV_MANDATORY_SRC'] = 'false'
+        self.env['SHYBOX_ENV_MANDATORY_DST'] = 'true'
+        for script in (LAUNCHER, CVA_LAUNCHER):
+            self.assertIn('mandatory destination', self.launch(*args, launcher=script).stderr)
+
     def test_cva_realtime_uses_the_dam_server_profile(self):
         self.env.pop('PATH_DATA')
         zone = ZoneInfo('Europe/Rome')
@@ -85,7 +167,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         folder = '/home/idrologia/share/FloodProofs_v4'
         self.assertEqual(invocation['args'], [
             '-B', f'{folder}/library/package_shybox/workflow/downloader/app_downloader_workflow_obs_dam_main.py',
-            '-settings_file', f'{folder}/fp_tools_downloading/ground_network/app_downloader_workflow_obs_dam_server.json',
+            '-settings_file', f'{folder}/library/package_shybox/workflow/downloader/app_downloader_workflow_obs_dam_cva_server.json',
             '-time', invocation['time_run'],
         ])
         self.assertEqual(invocation['data'], f'{folder}/data/data_dynamic/source/ground_network/dams/')
@@ -93,7 +175,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.assertEqual(invocation['time_period'], '4')
         hour = datetime.fromisoformat(invocation['time_run']).strftime('%Y%m%d_%H')
         self.assertTrue((self.locks / f'lock_realtime_dam_{hour}.lock').is_file())
-        report = self.read_report(f'report_realtime_dam_{hour}.env')
+        report = self.read_report(f'env_realtime_dam_{hour}.env')
         self.assertEqual((report['STATUS'], report['RUN_VARIABLE']), ('success', 'dam'))
 
     def test_cva_history_records_failure_and_accepts_a_run_label(self):
@@ -107,14 +189,14 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.assertEqual(invocation['args'][-4:], ['-settings_file', str(settings), '-time', end])
         self.assertEqual((invocation['time_run'], invocation['time_period']), (end, '3'))
         self.assertTrue((self.locks / 'lock_history_turbine_discharge_20261125_14.lock').is_file())
-        report = self.read_report('report_history_turbine_discharge_20261125_14.env')
+        report = self.read_report('env_history_turbine_discharge_20261125_14.env')
         self.assertEqual((report['TIME_START'], report['TIME_END']), (start, end))
         self.assertEqual((report['STATUS'], report['EXIT_CODE']), ('failed', '17'))
 
     def test_cva_history_preserves_the_report_while_locked(self):
         self.locks.mkdir()
         self.reports.mkdir()
-        report = self.reports / 'report_history_dam_20261125_14.env'
+        report = self.reports / 'env_history_dam_20261125_14.env'
         report.write_text('STATUS=running\n', encoding='utf-8')
         with (self.locks / 'lock_history_dam_20261125_14.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -136,7 +218,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.assertIn(' ==> START ...', result.stdout)
         self.assertIn(' ==> ... END', result.stdout)
         self.assertIn(' ==> Bye, Bye', result.stdout)
-        report_file, = self.reports.glob('report_realtime_*.env')
+        report_file, = self.reports.glob('env_realtime_*.env')
         report = self.read_report(report_file.name)
         self.assertIn(report['TIME_RUN'], {before, after})
         self.assertEqual(report['TIME_PERIOD'], '4')
@@ -149,8 +231,8 @@ class TestDownloaderLauncher(unittest.TestCase):
                 '/home/idrologia/share/FloodProofs_v4/library/package_shybox/workflow/downloader/'
                 'app_downloader_workflow_obs_ws_main.py',
                 '-settings_file',
-                '/home/idrologia/share/FloodProofs_v4/fp_tools_downloading/ground_network/'
-                'app_downloader_workflow_obs_ws_server.json',
+                '/home/idrologia/share/FloodProofs_v4/library/package_shybox/workflow/downloader/'
+                'app_downloader_workflow_obs_ws_vda_server.json',
                 '-time', report['TIME_RUN'],
             ],
         )
@@ -158,7 +240,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.assertEqual(run_time - datetime.fromisoformat(report['TIME_START']), timedelta(hours=4))
         hour = run_time.strftime('%Y%m%d_%H')
         self.assertTrue((self.locks / f'lock_realtime_rain_{hour}.lock').is_file())
-        self.assertEqual(report_file.name, f'report_realtime_rain_{hour}.env')
+        self.assertEqual(report_file.name, f'env_realtime_rain_{hour}.env')
 
     def test_history_passes_end_and_duration_and_records_app_failure(self):
         self.env['LAUNCHER_TEST_EXIT_CODE'] = '17'
@@ -170,7 +252,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         invocation = json.loads(self.invocation.read_text())
         self.assertEqual(invocation['args'][-4:], ['-settings_file', str(settings), '-time', end])
         self.assertEqual((invocation['time_run'], invocation['time_period']), (end, '3'))
-        report = self.read_report('report_history_rain_20261125_14.env')
+        report = self.read_report('env_history_rain_20261125_14.env')
         self.assertEqual((report['TIME_START'], report['TIME_END']), (start, end))
         self.assertEqual((report['STATUS'], report['EXIT_CODE']), ('failed', '17'))
         self.assertGreaterEqual(int(report['EXECUTION_TIME']), 0)
@@ -188,14 +270,14 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         invocation = json.loads(self.invocation.read_text())
         folder = '/home/idrologia/share/FloodProofs_v4'
-        self.assertEqual(invocation['domain'], 'default')
+        self.assertEqual(invocation['domain'], 'vda')
         self.assertEqual(invocation['data'], f'{folder}/data/data_dynamic/source/ground_network/weather_stations/')
         self.assertEqual(invocation['log'], f'{folder}/logs/downloader/ground_network/')
 
     def test_lock_contention_preserves_the_existing_record(self):
         self.locks.mkdir()
         self.reports.mkdir()
-        report = self.reports / 'report_history_rain_20261125_14.env'
+        report = self.reports / 'env_history_rain_20261125_14.env'
         report.write_text('STATUS=running\n', encoding='utf-8')
         with (self.locks / 'lock_history_rain_20261125_14.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -210,7 +292,7 @@ class TestDownloaderLauncher(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.locks / 'lock_history_snow_20261125_14.lock').is_file())
-        report = self.read_report('report_history_snow_20261125_14.env')
+        report = self.read_report('env_history_snow_20261125_14.env')
         self.assertEqual(report['RUN_VARIABLE'], 'snow')
 
     def test_force_runs_despite_contention_and_preserves_the_original_lock_and_report(self):
@@ -219,7 +301,7 @@ class TestDownloaderLauncher(unittest.TestCase):
         start, end = '2026-11-25 11:00', '2026-11-25 14:00'
         for launcher, label, option in ((LAUNCHER, 'rain', '-f'), (CVA_LAUNCHER, 'dam', '--force')):
             with self.subTest(launcher=launcher.name):
-                report = self.reports / f'report_history_{label}_20261125_14.env'
+                report = self.reports / f'env_history_{label}_20261125_14.env'
                 report.write_text('STATUS=running\n', encoding='utf-8')
                 lock_path = self.locks / f'lock_history_{label}_20261125_14.lock'
                 with lock_path.open('a') as lock:
@@ -241,31 +323,24 @@ class TestDownloaderLauncher(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         report, = self.reports.glob('*.env')
-        self.assertEqual(report.name, 'report_history_rain_20261125_14.env')
+        self.assertEqual(report.name, 'env_history_rain_20261125_14.env')
 
     def test_unavailable_conda_is_recorded_before_running_the_app(self):
         self.env.pop('SHYBOX_PYTHON')
         self.env['SHYBOX_CONDA_BIN'] = str(self.root / 'missing-conda')
         result = self.launch('history', '2026-11-25 14:00', '2026-11-25 14:00')
         self.assertEqual(result.returncode, 127)
-        report = self.read_report('report_history_rain_20261125_14.env')
+        report = self.read_report('env_history_rain_20261125_14.env')
         self.assertEqual((report['STATUS'], report['EXIT_CODE'], report['TIME_PERIOD']), ('failed', '127', '0'))
         self.assertFalse(self.invocation.exists())
 
     def test_default_launch_uses_the_configured_interpreter_directly(self):
-        launcher = self.root / LAUNCHER.name
-        script = LAUNCHER.read_text()
-        server_python = (
-            '/home/idrologia/share/FloodProofs_v4/library/conda_shybox_base/'
-            'envs/shybox_base_libraries/bin/python'
-        )
-        self.assertEqual(script.count(server_python), 1)
-        python = self.env.pop('SHYBOX_PYTHON')
+        self.env['ROOT_MAIN'] = str(self.root)
+        interpreter = self.root / 'library/conda_shybox_base/envs/shybox_base_libraries/bin/python'
+        interpreter.parent.mkdir(parents=True)
+        interpreter.symlink_to(self.env.pop('SHYBOX_PYTHON'))
         self.env.pop('SHYBOX_CONDA_BIN', None)
-        launcher.write_text(script.replace(server_python, python))
-        launcher.chmod(0o700)
-
-        result = self.launch('history', '2026-11-25 14:00', '2026-11-25 14:00', launcher=launcher)
+        result = self.launch('history', '2026-11-25 14:00', '2026-11-25 14:00')
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.invocation.is_file())
@@ -280,6 +355,6 @@ class TestDownloaderLauncher(unittest.TestCase):
         self.env['SHYBOX_CONDA_ENV'] = 'unavailable-env'
         result = self.launch('history', '2026-11-25 14:00', '2026-11-25 14:00')
         self.assertEqual(result.returncode, 1)
-        report = self.read_report('report_history_rain_20261125_14.env')
+        report = self.read_report('env_history_rain_20261125_14.env')
         self.assertEqual((report['STATUS'], report['EXIT_CODE']), ('failed', '1'))
         self.assertFalse(self.invocation.exists())
